@@ -3,7 +3,13 @@ using System.Text;
 
 namespace WardrobeBackend.Services;
 
-public class RefreshTokenService
+public interface IRefreshTokenService
+{
+    string GenerateToken();
+    string HashToken(string token);
+}
+
+public sealed class RefreshTokenService : IRefreshTokenService
 {
     public string GenerateToken()
     {

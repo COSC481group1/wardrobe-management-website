@@ -22,8 +22,7 @@ function Dashboard({
   hexToRgba,
   sliderColors,
   uploadedClosetStore,
-  Closet,
-  newClosetItems
+  Closet
 }) {
   const [favorites, setFavorites] = useState(readFavorites)
   const [favoriteError, setFavoriteError] = useState('')
@@ -177,7 +176,6 @@ function Dashboard({
           toggleFavorite={toggleFavorite}
           searchTerm={searchTerm}
           submittedStyle={submittedStyle}
-          newClosetItems={newClosetItems}
           uploadedClosetStore={uploadedClosetStore}
         />
       ) : page === 'closet' ? (

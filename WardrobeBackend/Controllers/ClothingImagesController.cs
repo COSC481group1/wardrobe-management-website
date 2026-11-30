@@ -3,7 +3,6 @@ using AwsS3.Models;
 using AwsS3.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
-using WardrobeBackend.Objects;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using WardrobeBackend.Services;
@@ -86,6 +85,8 @@ private const int MaxBaseNameLength = 50;
         if (!AllowedTypes.Contains(file.ContentType))
             return BadRequest("Only JPEG, PNG, or WebP images are allowed.");
 
+        var totalTimer = System.Diagnostics.Stopwatch.StartNew();
+
         var docName = BuildObjectKey(file);
 
         await using var stream = file.OpenReadStream();
@@ -98,11 +99,31 @@ private const int MaxBaseNameLength = 50;
         };
 
         var result = await _awsService.UploadFileAsync(s3Obj, ct);
+
         if (result.StatusCode >= 400)
             return StatusCode(result.StatusCode, result);
 
-        var saved = await _articles.SaveFromUploadAsync(
-            CurrentUserEmail, docName, articleDto.ToEntity(), ct);
+        // Create the database article immediately (without waiting for AI).
+        var saved = await _articles.CreateFromUploadAsync(
+            CurrentUserEmail,
+            docName,
+            articleDto.ToEntity(),
+            ct);
+
+        // Queue AI analysis to run in the background.
+        var queue = HttpContext.RequestServices
+            .GetRequiredService<IBackgroundAnalysisQueue>();
+
+        await queue.QueueAsync(new ClothingAnalysisJob(
+            CurrentUserEmail,
+            saved.ArticleId,
+            docName));
+
+        totalTimer.Stop();
+
+        _logger.LogInformation(
+            "Upload completed and AI queued in {ElapsedMs} ms",
+            totalTimer.ElapsedMilliseconds);
 
         return Ok(saved.ToDto());
     }

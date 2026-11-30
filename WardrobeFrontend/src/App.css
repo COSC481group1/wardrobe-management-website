@@ -34,7 +34,7 @@ button {
 }
 
 .photo-landing {
-  background: url('/standin.webp') center/cover no-repeat;
+  background: url('./assets/standin.webp') center/cover no-repeat;
 }
 
 .photo-overlay {

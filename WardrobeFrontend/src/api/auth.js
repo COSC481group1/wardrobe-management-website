@@ -117,24 +117,32 @@ export async function callApi(method, path, {
 
   let response;
 
+
   try {
     response = await fetch(url, {
       method,
       headers: {
-        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(body && !(body instanceof FormData)
+          ? { "Content-Type": "application/json" }
+          : {}),
         ...authHeader(),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      body: body
+        ? body instanceof FormData
+          ? body
+          : JSON.stringify(body)
+        : undefined,
     });
   } catch {
     throw new Error("Bad call: " + url);
   }
 
+
   if (response.status === 401 && getRefreshToken() && retry) {
     const refreshed = await refreshAccessToken();
 
     if (refreshed) {
-      return callApi(method, path, { query, body, retry: false });
+      return callApi(method, path, { query, body, retry: false, responseType });
     }
 
     logout();

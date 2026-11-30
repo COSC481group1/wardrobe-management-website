@@ -50,7 +50,7 @@ public sealed class ArticleRepository(IDbConnectionFactory connectionFactory) : 
 
     public async Task<IReadOnlyList<Article>> GetAllForUserAsync(string username, CancellationToken ct = default)
     {
-        await using var conn = await OpenConnectionAsync(ct);
+        await using var conn = await connectionFactory.CreateConnectionAsync();
         await using var cmd = new NpgsqlCommand(SelectAllSql, conn);
         cmd.Parameters.AddWithValue("username", username);
 
@@ -75,7 +75,7 @@ public sealed class ArticleRepository(IDbConnectionFactory connectionFactory) : 
 
     public async Task<Article> CreateAsync(string username, Article article, CancellationToken ct = default)
     {
-        await using var conn = await OpenConnectionAsync(ct);
+        await using var conn = await connectionFactory.CreateConnectionAsync();
         await using var cmd = new NpgsqlCommand(InsertSql, conn);
         AddArticleParameters(cmd, username, article);
         cmd.Parameters.AddWithValue("image_id", article.ImageId);
@@ -85,38 +85,26 @@ public sealed class ArticleRepository(IDbConnectionFactory connectionFactory) : 
 
     public async Task<Article> CreateWithImageAsync(string username, Article article, string imageFilename, CancellationToken ct = default)
     {
-        await using var conn = await OpenConnectionAsync(ct);
+        await using var conn = await connectionFactory.CreateConnectionAsync();
         await using var cmd = new NpgsqlCommand(InsertWithImageSql, conn);
         AddArticleParameters(cmd, username, article);
         cmd.Parameters.AddWithValue("filename", imageFilename);
 
-        return await ReadInsertedIdsAsync(cmd, article, ct);
+        var saved = await ReadInsertedIdsAsync(cmd, article, ct);
+
+        saved.Filename = imageFilename;
+
+        return saved;
     }
 
     public async Task<bool> UpdateAsync(string username, Article article, CancellationToken ct = default)
     {
-        await using var conn = await OpenConnectionAsync(ct);
+        await using var conn = await connectionFactory.CreateConnectionAsync();
         await using var cmd = new NpgsqlCommand(UpdateSql, conn);
         AddArticleParameters(cmd, username, article);
         cmd.Parameters.AddWithValue("id", article.ArticleId);
 
         return await cmd.ExecuteNonQueryAsync(ct) > 0;
-    }
-
-    private async Task<NpgsqlConnection> OpenConnectionAsync(CancellationToken ct)
-    {
-        var conn = await connectionFactory.CreateConnectionAsync();
-        try
-        {
-            if (conn.State != ConnectionState.Open)
-                await conn.OpenAsync(ct);
-            return conn;
-        }
-        catch
-        {
-            await conn.DisposeAsync();
-            throw;
-        }
     }
 
     private static void AddArticleParameters(NpgsqlCommand cmd, string username, Article article)

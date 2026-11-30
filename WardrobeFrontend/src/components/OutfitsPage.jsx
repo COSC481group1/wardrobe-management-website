@@ -17,7 +17,6 @@ function OutfitsPage({
   searchTerm = '',
   submittedStyle = '',
   uploadedClosetStore,
-  newClosetItems,
   getClosetItem,
 })  {
   const [suit, setSuit] = useState(null)
@@ -151,59 +150,9 @@ function OutfitsPage({
 
   // generate an outfit using the clothes saved in Closet
   async function generate() {
-    let savedItems
-
-    try {
-      savedItems = await uploadedClosetStore('read')
-      setUploaded(savedItems)
-    } catch {
-      setOutfitMessage('Could not load your saved clothes. Please try again.')
-      return
-    }
-
-    let deleted = []
-
-    try {
-      deleted = JSON.parse(localStorage.getItem('wardrobe-deleted-items') || '[]')
-    } catch {
-      deleted = []
-    }
-
-    // use only uploaded clothing, not the sample suits
-    const allItems = [...newClosetItems, ...savedItems].filter(
-      item => !deleted.includes(item.id)
-    )
-
-    const pick = category => {
-      const choices = allItems.filter(item => item.category === category)
-      return choices.length
-        ? choices[Math.floor(Math.random() * choices.length)]
-        : null
-    }
-
-    const top = pick('Top')
-    const bottom = pick('Bottom')
-    const shoes = pick('Shoes')
-    const accessories = pick('Accessories')
-
-    const missing = []
-
-    if (!top) missing.push('Top')
-    if (!bottom) missing.push('Bottom')
-    if (!shoes) missing.push('Shoes')
-
-    if (missing.length) {
-      setGeneratedItems([])
-      setSuit(null)
-      setOutfitMessage('Please upload and save: ' + missing.join(', '))
-      return
-    }
-
-    setGeneratedItems([top, bottom, shoes, ...(accessories ? [accessories] : [])])
-    setOutfitMessage('')
-    setAppliedStyle(styleRequest.trim())
-    setSuit(1)
-    setGeneration(previous => previous + 1)
+    setOutfitMessage('Outfit generation will be handled by the backend.')
+    setGeneratedItems([])
+    setSuit(null)
   }
 
   const description = weather ? describeWeather(weather.code) : null

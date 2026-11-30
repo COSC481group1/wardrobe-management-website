@@ -3,9 +3,9 @@ using Microsoft.OpenApi;
 using Microsoft.AspNetCore.Mvc;
 using WardrobeBackend.Entities;
 using WardrobeBackend.Models;
-using WardrobeBackend.Objects;
 using WardrobeBackend.Services;
 using Microsoft.AspNetCore.Authorization;
+using WardrobeBackend.Domain;
 
 [ApiController]
 [Authorize]
@@ -98,11 +98,7 @@ public class WardrobeController : ControllerBase
         {
             var matches = articles
                 .Where(a => a.Category == requirement.Category)
-                .Where(a =>
-                    requirement.Reason == "Heavy outerwear for extreme cold"
-                        ? ArticleMatcher.IsWarmLayer(a)
-                        : true
-                )
+                .Where(a => !requirement.RequiresWarmLayer || ArticleMatcher.IsWarmLayer(a))
                 .ToList();
 
             _logger.LogInformation(

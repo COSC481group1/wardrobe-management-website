@@ -28,7 +28,7 @@ function ClosetItem({ item, onDelete, onFavorite, isFavorite, onEdit }) {
       try {
         const blob = await callApi(
           'GET',
-          `/ClothingImages/${encodeURIComponent(item.filename)}`,
+          `/ClothingImages/${encodeURIComponent(item.filename.split('/').pop())}`,
           { responseType: 'blob' }
         )
         objectUrl = URL.createObjectURL(blob)
