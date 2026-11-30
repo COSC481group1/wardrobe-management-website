@@ -1,45 +1,59 @@
-namespace WardrobeBackend.Controllers;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi;
-using System.IdentityModel.Tokens.Jwt;
-using System.Net;
-using System.Security.Claims;
-using System.Text;
-using WardrobeBackend.Objects;
 using WardrobeBackend.Services;
+
+namespace WardrobeBackend.Controllers;
 
 [ApiController]
 [Route("[controller]")]
-public class UserController : ControllerBase
+public class UserController(IAuthService auth) : ControllerBase
 {
-    private readonly ILogger<WardrobeController> _logger;
-    private readonly ITokenProvider _tokenProvider;
-
-    public UserController(ILogger<WardrobeController> logger, ITokenProvider tokenProvider)
+    [HttpPost("CreateAccount")]
+    public async Task<IActionResult> CreateUser(string username, string password, CancellationToken ct)
     {
-        _logger = logger;
-        _tokenProvider = tokenProvider;
+        var result = await auth.RegisterAsync(username, password, ct);
+
+        return result switch
+        {
+            RegistrationResult.Success => Ok(),
+            RegistrationResult.EmailTaken => Conflict(new { message = "An account with that email already exists." }),
+            _ => BadRequest(new { message = "Email and password are required." })
+        };
     }
 
-    [HttpPost("CreateAccount")]
-    public async Task CreateUser(string username, string password) =>
-        await Objects.User.SaveUserAsync(username, password);
-
     [HttpGet("SignIn")]
-    public object SignIn(string username, string password)
+    public async Task<IActionResult> SignIn(string username, string password, CancellationToken ct)
     {
-        User user = new();
-        if (user.GetUser(username) && user.CheckPassword(password))
-        {
-            return new
-            { 
-                token = _tokenProvider.CreateToken(username)
-            };
-        }
-        return BadRequest();
+        var tokens = await auth.SignInAsync(username, password, ct);
+
+        return tokens is null
+            ? BadRequest()
+            : Ok(new { token = tokens.Token, refreshToken = tokens.RefreshToken });
+    }
+
+    [HttpPost("Refresh")]
+    public async Task<IActionResult> Refresh([FromBody] RefreshRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+            return Unauthorized();
+
+        var tokens = await auth.RefreshAsync(request.RefreshToken, ct);
+
+        return tokens is null
+            ? Unauthorized(new { message = "Refresh token is invalid or expired." })
+            : Ok(new { token = tokens.Token, refreshToken = tokens.RefreshToken });
+    }
+
+    [HttpPost("Logout")]
+    public async Task<IActionResult> Logout([FromBody] RefreshRequest request, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(request.RefreshToken))
+            await auth.LogoutAsync(request.RefreshToken, ct);
+
+        return Ok(new { message = "Logged out." });
     }
 }
 
+public class RefreshRequest
+{
+    public string? RefreshToken { get; set; }
+}

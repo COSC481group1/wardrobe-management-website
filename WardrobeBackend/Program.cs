@@ -20,6 +20,7 @@ using Amazon.Lambda;
 using Amazon.Lambda.Model;
 using Amazon.Extensions.NETCore.Setup; 
 using Amazon;  
+using WardrobeBackend.Repositories;
 
 namespace WardrobeBackend
 {
@@ -34,12 +35,25 @@ namespace WardrobeBackend
             builder.Services.Configure<DatabaseOptions>(builder.Configuration.GetSection("Database"));
             builder.Services.Configure<S3Options>(builder.Configuration.GetSection(S3Options.SectionName));
 
+            builder.Services.AddHostedService<BackgroundAnalysisWorker>();
             builder.Services.AddAWSService<IAmazonLambda>(new AWSOptions { Region = RegionEndpoint.USEast2 });
             builder.Services.AddAWSService<IAmazonS3>();
 
             builder.Services.AddSingleton<IDbConnectionFactory, RdsIamConnectionFactory>();
+            builder.Services.AddSingleton<IPasswordHasher, PasswordHasher>();
+            builder.Services.AddSingleton<IRefreshTokenService, RefreshTokenService>();
+            builder.Services.AddSingleton<IBackgroundAnalysisQueue, BackgroundAnalysisQueue>();
+
             builder.Services.AddScoped<IAWSServices, AWSServices>();
-        
+            builder.Services.AddScoped<IArticleAnalysisService, ArticleAnalysisService>();
+            builder.Services.AddScoped<IArticleService, ArticleService>();
+            builder.Services.AddScoped<IArticleRepository, ArticleRepository>();
+            builder.Services.AddScoped<IOutfitRepository, OutfitRepository>();
+            builder.Services.AddScoped<IOutfitService, OutfitService>();
+            builder.Services.AddScoped<IUserRepository, UserRepository>();
+            builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+            builder.Services.AddScoped<IAuthService, AuthService>();
+            
             builder.Services.AddControllers().AddJsonOptions(options =>
             {
                 options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
@@ -80,6 +94,7 @@ namespace WardrobeBackend
                 });
 
             builder.Services.AddSingleton<ITokenProvider, TokenProvider>();
+            builder.Services.AddScoped<RefreshTokenService>();
 
             var app = builder.Build();
 
@@ -90,16 +105,16 @@ namespace WardrobeBackend
             app.UseAuthorization();
             app.UseOpenApi();
             
-            Database.ConnectionFactory = app.Services.GetRequiredService<IDbConnectionFactory>();
+            var connectionFactory = app.Services.GetRequiredService<IDbConnectionFactory>();
 
             try
             {
-                await using var warm = await Database.ConnectionFactory.CreateConnectionAsync();
+                await using var warm = await connectionFactory.CreateConnectionAsync();
             }
             catch (Exception ex)
             {
                 app.Logger.LogWarning(ex, "DB warm-up failed; first request may be slow");
-}
+            }
 
             app.UseSwaggerUi(settings =>
             {
