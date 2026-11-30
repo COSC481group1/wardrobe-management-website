@@ -1,4 +1,8 @@
-// keep the default destination and weather information in browser storage
+/*
+    This is weather.js file that contains the logic for fetching and displaying weather information.
+    We are using the OpenWeatherMap API to get the current weather data based on the user's location.
+*/
+// keep the default destinaiton and weather informaiton in brower storage
 export const DEFAULT_LOCATION_KEY = 'wardrobe-default-location'
 const searchCache = new Map()
 const weatherCache = new Map()
