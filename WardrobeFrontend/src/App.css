@@ -3001,3 +3001,8 @@ html[data-theme=dark] .editorial-shell .editorial-logo span { color: var(--accen
 .wardrobe-search-results { max-width:1400px; margin:0 auto; min-height:65vh; padding:38px 3.5% 70px; }
 .wardrobe-search-results h1 { font:normal 36px 'Times New Roman',serif; margin:0 0 12px; }
 .wardrobe-search-results > p { margin:0 0 26px; }
+
+/* Edit-item popup labels, dropdown and extra item details */
+.item-name-dialog label { font-weight:600; font-size:14px; margin-bottom:-8px; }
+.item-name-dialog select { width:100%; box-sizing:border-box; border:1px solid #aaa; border-radius:8px; padding:13px; font:inherit; color:#222; background:#fff; }
+.closet-item-detail { margin:2px 0 0; font-size:13px; opacity:.8; }

@@ -308,9 +308,14 @@ function Closet({ favorites, toggleFavorite }) {
   // show upload messages and track whether an image is being saved
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
-  // store the id and draft name of the item being edited
+  // store the id and draft details of the item being edited
   const [editingId, setEditingId] = useState(null);
   const [editName, setEditName] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editPalette, setEditPalette] = useState('');
+  const [editCategory, setEditCategory] = useState('Top');
+  // keep the item waiting for delete confirmation
+  const [confirmDelete, setConfirmDelete] = useState(null);
   // use a ref to open the hidden file input from the upload button
   const fileInput = useRef(null);
   // keep track of images waiting for a name
@@ -329,7 +334,7 @@ function Closet({ favorites, toggleFavorite }) {
   const visible = category === 'All items' ? items : items.filter(item => item.category === category);
   // remove the selected clothing item and update browser storage
   async function deleteItem(item) {
-    // save deleted ids so removed sample clothes stay hidden after refreshing
+    // save deleted ids so removed clothes stay hidden after refreshing
     const next = [...deleted, item.id];
     try {
       localStorage.setItem('wardrobe-deleted-items', JSON.stringify(next));
@@ -345,8 +350,16 @@ function Closet({ favorites, toggleFavorite }) {
       setStatus('This item could not be deleted. Browser storage is unavailable.');
     }
   }
-  //save the corrected clothing name to the browser database
-  async function saveClothingName(item) {
+  // open the edit window filled with the item's current details
+  function startEditing(item) {
+    setEditingId(item.id);
+    setEditName(item.name || '');
+    setEditDescription(item.description || '');
+    setEditPalette(item.palette || '');
+    setEditCategory(item.category || 'Top');
+  }
+  // save the edited details to the browser database
+  async function saveClothingDetails(item) {
     // remove extra spaces and reject an empty clothing name
     const name = editName.trim();
     if (!name) {
@@ -354,14 +367,20 @@ function Closet({ favorites, toggleFavorite }) {
       return;
     }
     try {
-      const updated = { ...item, name };
+      const updated = {
+        ...item,
+        name: name.slice(0, 100),
+        description: editDescription.trim().slice(0, 300),
+        palette: editPalette.trim().slice(0, 100),
+        category: editCategory
+      };
       await uploadedClosetStore('write', [updated]);
       setUploaded(previous => previous.map(saved => saved.id === item.id ? updated : saved));
       setEditingId(null);
-      setStatus('Clothing name updated.');
+      setStatus(`${updated.name} updated.`);
     }
     catch {
-      setStatus('Could not save the updated name.');
+      setStatus('Could not save the updated details.');
     }
   }
   //show a centered name window after selecting images
@@ -507,22 +526,65 @@ function Closet({ favorites, toggleFavorite }) {
 
       </div>}
 
-      {editingId && <form className="clothing-name-editor" onSubmit={event => {
-        event.preventDefault(); const item = uploaded.find(saved => saved.id === editingId); if (item)
-          saveClothingName(item);
+      {editingId && <div className="item-name-overlay" onMouseDown={event => {
+        if (event.target === event.currentTarget)
+          setEditingId(null);
       }}>
 
-        <label htmlFor="edit-clothing-name">Edit clothing name</label>
+        <form className="item-name-dialog" role="dialog" aria-modal="true" aria-labelledby="edit-item-title" onSubmit={event => {
+          event.preventDefault(); const item = uploaded.find(saved => saved.id === editingId); if (item)
+            saveClothingDetails(item);
+        }}>
 
-        <input id="edit-clothing-name" value={editName} maxLength={100} onChange={event => setEditName(event.target.value)} required />
+          <h2 id="edit-item-title">Edit item</h2>
 
-        <button type="submit">Save</button>
-        <button type="button" onClick={() => setEditingId(null)}>Cancel</button>
+          <label htmlFor="edit-item-name">Name</label>
+          <input id="edit-item-name" autoFocus value={editName} maxLength={100} onChange={event => setEditName(event.target.value)} required />
 
-      </form>}
+          <label htmlFor="edit-item-description">Description</label>
+          <input id="edit-item-description" value={editDescription} maxLength={300} onChange={event => setEditDescription(event.target.value)} placeholder="e.g. Soft cotton, relaxed fit" />
+
+          <label htmlFor="edit-item-palette">Palette</label>
+          <input id="edit-item-palette" value={editPalette} maxLength={100} onChange={event => setEditPalette(event.target.value)} placeholder="e.g. Navy, white, gold" />
+
+          <label htmlFor="edit-item-category">Category</label>
+          <select id="edit-item-category" value={editCategory} onChange={event => setEditCategory(event.target.value)}>
+            {categories.slice(1).map(label => <option key={label}>
+              {label}
+            </option>)}
+          </select>
+
+          <div className="item-name-actions">
+            <button type="submit" className="generate-outfit">Save changes</button>
+            <button type="button" onClick={() => setEditingId(null)}>Cancel</button>
+          </div>
+
+        </form>
+
+      </div>}
+
+      {confirmDelete && <div className="item-name-overlay" onMouseDown={event => {
+        if (event.target === event.currentTarget)
+          setConfirmDelete(null);
+      }}>
+
+        <div className="item-name-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-delete-title">
+
+          <h2 id="confirm-delete-title">Are you sure?</h2>
+
+          <p>{confirmDelete.name} will be deleted from your closet. This can't be undone.</p>
+
+          <div className="item-name-actions">
+            <button type="button" autoFocus onClick={() => setConfirmDelete(null)}>Cancel</button>
+            <button type="button" className="generate-outfit" onClick={() => { const item = confirmDelete; setConfirmDelete(null); deleteItem(item); }}>Yes, delete</button>
+          </div>
+
+        </div>
+
+      </div>}
 
       {visible.length ? <div className="closet-item-grid">
-        {visible.map(item => <ClosetItem key={item.id} item={item} onDelete={() => deleteItem(item)} isFavorite={favorites.some(saved => saved.id === item.id)} onFavorite={() => toggleFavorite(item)} onEdit={item.source ? () => { setEditingId(item.id); setEditName(item.name); } : undefined} />)}
+        {visible.map(item => <ClosetItem key={item.id} item={item} onDelete={() => setConfirmDelete(item)} isFavorite={favorites.some(saved => saved.id === item.id)} onFavorite={() => toggleFavorite(item)} onEdit={item.source ? () => startEditing(item) : undefined} />)}
       </div> : <div className="closet-empty">
         <h2>
           {category === 'All items' ? 'Your closet is empty' : `No ${category.toLowerCase()} yet`}
@@ -660,7 +722,7 @@ function FavoritesPage({ favorites, updateFavorites }) {
     </div>}
   </section>;
 }
-// display a clothing item with favorite and delete buttons
+// display a clothing item with favorite, edit and delete buttons
 function ClosetItem({ item, onDelete, onFavorite, isFavorite, onEdit }) {
   return <article className="closet-item">
     <div className="closet-item-image">
@@ -673,8 +735,10 @@ function ClosetItem({ item, onDelete, onFavorite, isFavorite, onEdit }) {
       <h3>
         {item.name}
       </h3>
+      {item.description && <p className="closet-item-detail">{item.description}</p>}
+      {item.palette && <p className="closet-item-detail">Palette: {item.palette}</p>}
       <div className="item-action-row">
-        {onEdit && <button className="closet-delete" type="button" onClick={onEdit}>Edit name</button>}
+        {onEdit && <button className="closet-delete" type="button" aria-label={`Edit ${item.name}`} onClick={onEdit}>Edit</button>}
         {onFavorite && <button className={'item-favorite ' + (isFavorite ? 'saved' : '')} type="button" aria-label={`${isFavorite ? 'Remove' : 'Save'} ${item.name} ${isFavorite ? 'from' : 'to'} favourites`} aria-pressed={!!isFavorite} onClick={onFavorite}>
           <Icon name="heart" size={21} />
         </button>}
