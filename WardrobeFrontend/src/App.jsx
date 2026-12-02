@@ -302,8 +302,8 @@ function Closet({ favorites, toggleFavorite }) {
   //when a category is selected, use it for new uploads
   function selectCategory(nextCategory) {
     setCategory(nextCategory);
-    if (nextCategory !== 'All items')
-      setUploadCategory(nextCategory);
+    //if (nextCategory !== 'All items') // KAYB COMMENTED OUT
+    //  setUploadCategory(nextCategory); //KAYB COMMENTED OUT
   }
   // show upload messages and track whether an image is being saved
   const [status, setStatus] = useState('');
@@ -323,7 +323,10 @@ function Closet({ favorites, toggleFavorite }) {
   // keep the current image position and its name and category
   const [pendingIndex, setPendingIndex] = useState(0);
   const [pendingName, setPendingName] = useState('');
-  const [pendingCategory, setPendingCategory] = useState('Top');
+  //const [pendingCategory, setPendingCategory] = useState('Top'); //KAYB COMMENTED OUT
+  const [pendingDescription, setPendingDescription] = useState(''); //KAYB ADDED
+  const [pendingPalette, setPendingPalette] = useState(''); //KAYB ADDED
+  const [pendingCategory, setPendingCategory] = useState(''); //KAYB ADDED
   // load previously uploaded clothes when the closet page opens
   useEffect(() => { uploadedClosetStore('read').then(setUploaded).catch(() => setStatus('Saved images could not be loaded in this browser.')); }, []);
   // list the clothing categories
@@ -395,11 +398,14 @@ function Closet({ favorites, toggleFavorite }) {
       setStatus('Please choose image files.');
       return;
     }
-    // open the naming form starting with the first selected image
+    // open t he naming form starting with the first selected image
     setPendingFiles(files);
     setPendingIndex(0);
     setPendingName('');
-    setPendingCategory(uploadCategory);
+    setPendingDescription(''); //KAYB ADDED
+    setPendingPalette(''); //KAYB ADDED
+    setPendingCategory(''); //KAYB ADDED
+    //setPendingCategory(uploadCategory); //KAYB COMMENTED OUT
     setStatus('');
   }
   //close the name window and clear pending images
@@ -407,14 +413,18 @@ function Closet({ favorites, toggleFavorite }) {
     setPendingFiles([]);
     setPendingIndex(0);
     setPendingName('');
+    setPendingDescription(''); //KAYB ADDED
+    setPendingPalette(''); //KAYB ADDED
+    setPendingCategory(''); //KAYB ADDED
   }
   //save the current image using the name entered by the user
   async function savePendingImage(event) {
     // stop the form from refreshing the page
     event.preventDefault();
-    const name = pendingName.trim();
+    // const name = pendingName.trim(); //KAYB COMMENTED OUT
     const file = pendingFiles[pendingIndex];
-    if (!file || !name || busy)
+    //if (!file || !name || busy) //KAYB COMMENTED OUT
+    if (!file || busy)
       return;
     setBusy(true);
     try {
@@ -428,20 +438,37 @@ function Closet({ favorites, toggleFavorite }) {
       // give each uploaded item a unique id and limit its name to 100 characters
       const item = {
         id: crypto.randomUUID(),
-        category: pendingCategory,
-        name: name.slice(0, 100),
+        category: pendingCategory, //KAYB COMMENTED OUT
+        //name: name.slice(0, 100), //KAYB COMMENTED OUT
+        name: pendingName.trim().slice(0, 100) || 'Untitled item', //KAYB ADDED
+        description: pendingDescription.trim().slice(0, 300), //KAYB ADDED
+        palette: pendingPalette.trim().slice(0, 100), //KAYB ADDED
         source
       };
       // save the item before updating the closet on screen
       await uploadedClosetStore('write', [item]);
+
       setUploaded(previous => [...previous, item]);
-      setCategory(pendingCategory);
+      //setCategory(pendingCategory);
+      setCategory(pendingCategory || 'All items'); //KAYB ADDED
+      
+      /*
       setStatus(`${item.name} saved to ${pendingCategory}.`);
       // move to the next image or close the naming form when finished
       if (pendingIndex + 1 < pendingFiles.length) {
         setPendingIndex(previous => previous + 1);
         setPendingName('');
       }
+      */
+     // move to the next image or close the naming form when finished
+      if (pendingIndex + 1 < pendingFiles.length) {
+      //kayb added below:
+        setPendingIndex(previous => previous + 1);
+        setPendingName('');
+        setPendingDescription('');
+        setPendingPalette('');
+      }
+       //kayb added above:
       else {
         cancelNaming();
       }
@@ -482,11 +509,13 @@ function Closet({ favorites, toggleFavorite }) {
         </div>
         <div className="closet-upload">
           <label htmlFor="upload-category">Upload to</label>
+          {/* //KB COMMENTED OUT
           <select id="upload-category" value={uploadCategory} disabled={busy} onChange={event => setUploadCategory(event.target.value)}>
             {categories.slice(1).map(label => <option key={label}>
               {label}
             </option>)}
           </select>
+          */}
           <button type="button" className="generate-outfit" disabled={busy} onClick={() => fileInput.current.click()}>
             <Icon name="plus" size={18} />
             {busy ? 'Uploading…' : 'Upload images'}
@@ -506,15 +535,73 @@ function Closet({ favorites, toggleFavorite }) {
 
         <form className="item-name-dialog" role="dialog" aria-modal="true" aria-labelledby="item-name-title" onSubmit={savePendingImage}>
 
+
+
+
+
+
+
+
+        {/* KAYB ADDED BELOW */}
+          <h2 id="item-name-title">Add item details</h2>
+
+          <p>Image {pendingIndex + 1} of {pendingFiles.length}</p>
+
+          <label htmlFor="upload-item-name">Name</label>
+          <input
+            id="upload-item-name"
+            autoFocus
+            placeholder="e.g. Black Jeans"
+            value={pendingName}
+            onChange={event => setPendingName(event.target.value)}
+            maxLength={100}
+          />
+
+          <label htmlFor="upload-item-description">Description</label>
+          <input
+            id="upload-item-description"
+            placeholder="e.g. Soft cotton, relaxed fit"
+            value={pendingDescription}
+            onChange={event => setPendingDescription(event.target.value)}
+            maxLength={300}
+          />
+
+          <label htmlFor="upload-item-palette">Palette</label>
+          <input
+            id="upload-item-palette"
+            placeholder="e.g. Navy, white, gold"
+            value={pendingPalette}
+            onChange={event => setPendingPalette(event.target.value)}
+            maxLength={100}
+          />
+
+          <label htmlFor="upload-item-category">Category</label>
+          <select
+            id="upload-item-category"
+            value={pendingCategory}
+            onChange={event => setPendingCategory(event.target.value)}
+          >
+            <option value="">Not selected</option>
+
+            {categories.slice(1).map(label => <option key={label} value={label}>
+              {label}
+            </option>)}
+          </select>
+          {/* KAYB ADDED ABOVE */}
+
+
+          {/* KAYB COMMENTED OUT BELOW
           <h2 id="item-name-title">Please enter the item name</h2>
 
           <p>{pendingCategory} · Image {pendingIndex + 1} of {pendingFiles.length}</p>
 
           <input autoFocus aria-label="Item name" placeholder="e.g. Black Jeans" value={pendingName} onChange={event => setPendingName(event.target.value)} maxLength={100} required />
+          KAYB COMMENTED OUT ABOVE*/}
 
-          <div className="item-name-actions">
+          <div className="item-name-actions"> 
 
-            <button type="submit" className="generate-outfit" disabled={busy || !pendingName.trim()}>
+            {/*<button type="submit" className="generate-outfit" disabled={busy || !pendingName.trim()}> */}
+            <button type="submit" className="generate-outfit" disabled={busy}>
               {busy ? 'Saving…' : 'Save item'}
             </button>
 
