@@ -44,9 +44,35 @@ public class WardrobeController : ControllerBase
         return saved is null ? NotFound() : Ok(saved.ToDto());
     }
 
-   [HttpGet("outfits")]
+    [HttpGet("outfits")]
     public async Task<OutfitDto[]> GetOutfits(CancellationToken ct) =>
         [.. (await _outfits.GetAllAsync(CurrentUserEmail, ct)).Select(o => o.ToDto())];
+
+    [HttpPost("recommendation")]
+    public async Task<IActionResult> GetRecommendation(
+        WeatherDto weather,
+        [FromQuery] int? seed,
+        CancellationToken ct)
+    {
+        if (weather.TemperatureF is < -100 or > 150 || weather.FeelsLikeF is < -100 or > 150 ||
+            weather.WindSpeed is < 0 or > 200 ||
+            weather.RainChance is < 0 or > 100)
+            return BadRequest("Invalid weather values.");
+
+        var analysis = WeatherAnalyzer.AnalyzeWeather(
+            weather.FeelsLikeF,
+            weather.Code,
+            weather.RainChance,
+            weather.WindSpeed
+        );
+
+        var articles = (await _articles.GetAllAsync(CurrentUserEmail, ct)).ToList();
+        Random rng = seed is int s ? new Random(s) : Random.Shared;
+
+        var recommendation = OutfitRecommender.Recommend(analysis, articles, rng);
+
+        return Ok(recommendation.ToDto());
+    }
 
     [HttpPost("weather")]
     public async Task<IActionResult> ReceiveWeather(WeatherDto weather, CancellationToken ct)
@@ -120,4 +146,40 @@ public class WardrobeController : ControllerBase
 
         return Ok();
     }
+
+    [HttpPut("article/{id:int}")]
+    public async Task<IActionResult> UpdateArticle(int id, ArticleUpdateDto update, CancellationToken ct)
+    {
+        Category? category = null;
+        if (update.Category is not null)
+        {
+            if (!Enum.TryParse<Category>(update.Category, true, out var parsed) || !Enum.IsDefined(parsed))
+                return BadRequest("Invalid category.");
+            category = parsed;
+        }
+
+        var updated = await _articles.UpdateAsync(
+            CurrentUserEmail, id, update.Name, update.Description, update.Palette, category, ct);
+
+        return updated is null ? NotFound() : Ok(updated.ToDto());
+    }
+
+    [HttpDelete("article/{id:int}")]
+    public async Task<IActionResult> DeleteArticle(int id, CancellationToken ct)
+    {
+        var deleted = await _articles.DeleteAsync(CurrentUserEmail, id, ct);
+        return deleted ? NoContent() : NotFound();
+    }
+
+    [HttpDelete("outfit/{id:int}")]
+    public async Task<IActionResult> DeleteOutfit(int id, CancellationToken ct)
+    {
+        var user = User.Claims.First(c => c.Type == "Email").Value;
+
+        var deleted = await _outfits.DeleteAsync(user, id, ct);
+
+        return deleted ? NoContent() : NotFound();
+    }
 }
+
+public record ArticleUpdateDto(string? Name, string? Description, string? Palette, string? Category);

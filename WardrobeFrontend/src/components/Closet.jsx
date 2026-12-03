@@ -1,124 +1,110 @@
-
 import React, { useState, useEffect, useRef } from 'react'
 import ClosetItem from './ClosetItem'
 import Icon from './Icon'
-import { getArticles, uploadArticle } from '../api/wardrobe'
+import { getArticles, uploadArticle, updateArticle, deleteArticle } from '../api/wardrobe'
 import { mapArticle } from '../utils/mapArticle'
 import { uploadedClosetStore } from '../utils/uploadedClosetStore'
 
-// Show all closet items and let the user upload, filter, or delete clothing
+// Convert UI category names back to the names the backend uses
+const BACKEND_CATEGORY = {
+  Top: 'Undertop',
+  Overtop: 'Overtop',
+  Bottom: 'Bottom',
+  Shoes: 'Shoe',
+  Headwear: 'Headwear',
+  Accessories: 'Misc'
+}
+
+const MAX_POLL_ATTEMPTS = 20
+
 export function Closet({ favorites, toggleFavorite }) {
   const [articles, setArticles] = useState([])
   const [pendingAnalysisIds, setPendingAnalysisIds] = useState([])
   const [loadingArticles, setLoadingArticles] = useState(true)
   const [articleError, setArticleError] = useState('')
 
+  const pollAttempts = useRef({})
 
-  // Refresh clothing articles from the backend
-async function refreshArticles() {
-  try {
-    const data = await getArticles()
-    setArticles(data)
-    return data
-  } catch (error) {
-    console.error('Failed to refresh articles:', error)
-    return null
-  }
-}
-
-// Poll the backend while newly uploaded articles are being analyzed
-useEffect(() => {
-  if (pendingAnalysisIds.length === 0) return
-
-  const interval = setInterval(async () => {
-    try {
-      const data = await getArticles()
-      setArticles(data)
-
-      const stillPending = pendingAnalysisIds.filter(id => {
-        const article = data.find(item => item.articleId === id)
-
-        // Keep polling if the article hasn't appeared in the response yet.
-        if (!article) return true
-
-        return (
-          article.category === 'Misc' ||
-          !article.description ||
-          !article.palette ||
-          !article.tags ||
-          article.tags.length === 0
-        )
-      })
-
-      setPendingAnalysisIds(stillPending)
-    } catch (error) {
-      console.error('Background analysis refresh failed:', error)
-    }
-  }, 3000)
-
-  return () => clearInterval(interval)
-}, [pendingAnalysisIds])
-
-  // Load clothing articles from the backend
-  useEffect(() => {
-    getArticles()
-      .then(data => {
-        console.log('Database articles:', data)
-
-        if (data.length > 0) {
-          console.log('First article property names:', Object.keys(data[0]))
-
-          console.log(
-            'Image filenames:',
-            data.map(article => ({
-              id: article.articleId,
-              imageId: article.imageId,
-              filename: article.filename
-            }))
-          )
-        } else {
-          console.log('No clothing articles yet.')
-        }
-
-        setArticles(data)
-      })
-      .catch(error => {
-        console.error('Failed to load articles:', error)
-        setArticleError(error.message)
-      })
-      .finally(() => {
-        setLoadingArticles(false)
-      })
-  }, [])
-
-  // Closet category filter
   const [category, setCategory] = useState('All items')
   const [uploaded, setUploaded] = useState([])
 
-  // Keep track of deleted items in browser storage
   const [deleted, setDeleted] = useState(() => {
     try {
-      return JSON.parse(
-        localStorage.getItem('wardrobe-deleted-items') || '[]'
-      )
+      return JSON.parse(localStorage.getItem('wardrobe-deleted-items') || '[]')
     } catch {
       return []
     }
   })
 
-  // Upload and status state
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
 
-  // Clothing name editing
   const [editingId, setEditingId] = useState(null)
   const [editName, setEditName] = useState('')
+  const [editDescription, setEditDescription] = useState('')
+  const [editPalette, setEditPalette] = useState('')
+  const [editCategory, setEditCategory] = useState('Top')
 
-  // File upload and pending image state
+  const [confirmDelete, setConfirmDelete] = useState(null)
+
   const fileInput = useRef(null)
   const [pendingFiles, setPendingFiles] = useState([])
   const [pendingIndex, setPendingIndex] = useState(0)
   const [pendingName, setPendingName] = useState('')
+  const [pendingDescription, setPendingDescription] = useState('')
+  const [pendingPalette, setPendingPalette] = useState('')
+  const [pendingCategory, setPendingCategory] = useState('')
+  const [pendingPreview, setPendingPreview] = useState('')
+
+  // Poll the backend while newly uploaded articles are being analyzed
+  useEffect(() => {
+    if (pendingAnalysisIds.length === 0) return
+
+    const interval = setInterval(async () => {
+      try {
+        const data = await getArticles()
+        setArticles(data)
+
+        const stillPending = pendingAnalysisIds.filter(id => {
+          pollAttempts.current[id] = (pollAttempts.current[id] || 0) + 1
+          if (pollAttempts.current[id] >= MAX_POLL_ATTEMPTS) return false
+
+          const article = data.find(item => item.articleId === id)
+
+          if (!article) return true
+
+          return (
+            article.category === 'Misc' ||
+            !article.description ||
+            !article.palette ||
+            !article.tags ||
+            article.tags.length === 0
+          )
+        })
+
+        if (stillPending.length === 0) {
+          setStatus('AI analysis complete.')
+        }
+
+        setPendingAnalysisIds(stillPending)
+      } catch (error) {
+        console.error('Background analysis refresh failed:', error)
+      }
+    }, 3000)
+
+    return () => clearInterval(interval)
+  }, [pendingAnalysisIds])
+
+  // Load clothing articles from the backend
+  useEffect(() => {
+    getArticles()
+      .then(data => setArticles(data))
+      .catch(error => {
+        console.error('Failed to load articles:', error)
+        setArticleError(error.message)
+      })
+      .finally(() => setLoadingArticles(false))
+  }, [])
 
   // Load older browser-stored clothing images
   useEffect(() => {
@@ -126,6 +112,21 @@ useEffect(() => {
       .then(setUploaded)
       .catch(() => setStatus('Saved images could not be loaded in this browser.'))
   }, [])
+
+  // Create and clean up the selected image preview URL
+  useEffect(() => {
+    const file = pendingFiles[pendingIndex]
+
+    if (!file) {
+      setPendingPreview('')
+      return
+    }
+
+    const previewUrl = URL.createObjectURL(file)
+    setPendingPreview(previewUrl)
+
+    return () => URL.revokeObjectURL(previewUrl)
+  }, [pendingFiles, pendingIndex])
 
   const categories = [
     'All items',
@@ -139,54 +140,137 @@ useEffect(() => {
 
   const databaseItems = articles.map(mapArticle)
 
-  const items = [...databaseItems, ...uploaded]
-    .filter(item => !deleted.includes(item.id))
+  const items = [...databaseItems, ...uploaded].filter(
+    item => !deleted.includes(item.id)
+  )
 
   const visible =
     category === 'All items'
       ? items
       : items.filter(item => item.category === category)
 
-  // Loading and error states
   if (loadingArticles) {
     return <div className="closet-loading">Loading your closet...</div>
   }
 
   if (articleError) {
-    return <div className="closet-error">{articleError}</div>
+    return (
+      <div className="closet-error">
+        <p>{articleError}</p>
+        <button type="button" onClick={() => window.location.reload()}>
+          Retry
+        </button>
+      </div>
+    )
   }
 
-  // Select a closet category
   function selectCategory(nextCategory) {
     setCategory(nextCategory)
   }
 
-  // Remove a clothing item
-  async function deleteItem(item) {
-    const next = [...deleted, item.id]
-
-    try {
-      localStorage.setItem(
-        'wardrobe-deleted-items',
-        JSON.stringify(next)
+  
+async function deleteItem(item) {
+  try {
+    if (item.articleId) {
+      await deleteArticle(item.articleId)
+      setArticles(previous =>
+        previous.filter(article => article.articleId !== item.articleId)
       )
+      setPendingAnalysisIds(previous =>
+        previous.filter(id => id !== item.articleId)
+      )
+    } else {
+      const next = [...deleted, item.id]
+      localStorage.setItem('wardrobe-deleted-items', JSON.stringify(next))
       setDeleted(next)
 
       if (item.source) {
         await uploadedClosetStore('delete', [item])
+        setUploaded(previous => previous.filter(saved => saved.id !== item.id))
+      }
+    }
 
+    // Remove the deleted item from Favorites too.
+    if (favorites.some(saved => saved.id === item.id)) {
+      toggleFavorite(item)
+    }
+
+    setStatus(`${item.name} deleted.`)
+  } catch (error) {
+    console.error('Delete failed:', error)
+    setStatus(error.message || 'This item could not be deleted.')
+  }
+}
+
+
+  function startEditing(item) {
+    setEditingId(item.id)
+    setEditName(item.name || '')
+    setEditDescription(item.description || '')
+    setEditPalette(item.palette || '')
+    setEditCategory(item.category || 'Top')
+  }
+
+  async function saveClothingDetails(event) {
+    event.preventDefault()
+
+    const name = editName.trim()
+    if (!name) {
+      setStatus('Please enter a clothing name.')
+      return
+    }
+
+    const item = items.find(i => i.id === editingId)
+    if (!item) return
+
+    const fields = {
+      name: name.slice(0, 100),
+      description: editDescription.trim().slice(0, 300),
+      palette: editPalette.trim().slice(0, 100),
+      category: editCategory
+    }
+
+    setBusy(true)
+    try {
+      if (item.articleId) {
+        const backendFields = {
+          ...fields,
+          category: BACKEND_CATEGORY[fields.category] || 'Misc'
+        }
+        await updateArticle(item.articleId, backendFields)
+        setArticles(previous =>
+          previous.map(article =>
+            article.articleId === item.articleId
+              ? { ...article, ...backendFields }
+              : article
+          )
+        )
+      } else {
+        const updated = { ...item, ...fields }
+        await uploadedClosetStore('write', [updated])
         setUploaded(previous =>
-          previous.filter(saved => saved.id !== item.id)
+          previous.map(saved => (saved.id === item.id ? updated : saved))
         )
       }
 
-      setStatus(`${item.name} deleted.`)
-    } catch {
-      setStatus('This item could not be deleted. Browser storage is unavailable.')
+            // Update the matching favorite with the edited clothing details.
+      if (favorites.some(saved => saved.id === item.id)) {
+        toggleFavorite({
+          ...item,
+          ...fields
+        })
+      }
+
+      setEditingId(null)
+      setStatus(`${fields.name} updated.`)
+    } catch (error) {
+      console.error('Update failed:', error)
+      setStatus(error.message || 'Could not save the updated details.')
+    } finally {
+      setBusy(false)
     }
   }
 
-  // Upload clothing image for AI analysis and database storage
   async function savePendingImage(event) {
     event.preventDefault()
 
@@ -198,24 +282,34 @@ useEffect(() => {
     setBusy(true)
 
     try {
-      // Category is intentionally omitted.
-      // The backend AI analysis determines the clothing category.
-      const savedArticle = await uploadArticle(file, {
-        ...(name ? { Name: name.slice(0, 100) } : {})
-      })
+      const description = pendingDescription.trim()
+      const palette = pendingPalette.trim()
 
-      console.log('Backend returned article:', savedArticle)
+      const savedArticle = await uploadArticle(file, {
+        ...(name ? { Name: name.slice(0, 100) } : {}),
+        ...(description ? { Description: description.slice(0, 300) } : {}),
+        ...(palette ? { Palette: palette.slice(0, 100) } : {}),
+        ...(pendingCategory
+          ? { Category: BACKEND_CATEGORY[pendingCategory] }
+          : {})
+      })
 
       setArticles(previous => [...previous, savedArticle])
       setPendingAnalysisIds(previous => [...previous, savedArticle.articleId])
 
       const displayName = savedArticle.name || name || 'Clothing item'
-      setStatus(`${displayName} uploaded successfully. AI analysis is processing in the background.`) 
+      setStatus(
+        `${displayName} uploaded successfully. AI analysis is processing in the background.`
+      )
 
-      // Move to the next image if multiple files were selected
+      if (pendingCategory) setCategory(pendingCategory)
+
       if (pendingIndex + 1 < pendingFiles.length) {
         setPendingIndex(previous => previous + 1)
         setPendingName('')
+        setPendingDescription('')
+        setPendingPalette('')
+        setPendingCategory('')
       } else {
         cancelNaming()
       }
@@ -227,7 +321,6 @@ useEffect(() => {
     }
   }
 
-  // Open the naming window after selecting images
   function upload(event) {
     const files = Array.from(event.target.files || [])
     event.target.value = ''
@@ -242,19 +335,24 @@ useEffect(() => {
     setPendingFiles(files)
     setPendingIndex(0)
     setPendingName('')
+    setPendingDescription('')
+    setPendingPalette('')
+    setPendingCategory('')
     setStatus('')
   }
 
-  // Close the naming window and clear pending images
   function cancelNaming() {
     setPendingFiles([])
     setPendingIndex(0)
     setPendingName('')
+    setPendingDescription('')
+    setPendingPalette('')
+    setPendingCategory('')
+    setPendingPreview('')
   }
 
   return (
     <section className="closet-layout">
-      {/* Sidebar categories */}
       <aside className="closet-sidebar">
         <nav aria-label="Clothing categories">
           {categories.map(label => (
@@ -266,7 +364,6 @@ useEffect(() => {
               onClick={() => selectCategory(label)}
             >
               <span>{label}</span>
-
               <span className="category-count">
                 {label === 'All items'
                   ? items.length
@@ -277,20 +374,15 @@ useEffect(() => {
         </nav>
       </aside>
 
-      {/* Main closet content */}
       <section className="closet-items">
         <div className="closet-heading">
           <div>
-            <h1>
-              {category === 'All items' ? 'Your items' : category}
-            </h1>
-
+            <h1>{category === 'All items' ? 'Your items' : category}</h1>
             <p>
               {visible.length} {visible.length === 1 ? 'item' : 'items'}
             </p>
           </div>
 
-          {/* Upload button */}
           <div className="closet-upload">
             <button
               type="button"
@@ -313,7 +405,6 @@ useEffect(() => {
           </div>
         </div>
 
-        {/* Upload status message */}
         <p className="closet-upload-status" role="status">
           {status}
         </p>
@@ -335,21 +426,68 @@ useEffect(() => {
               aria-labelledby="item-name-title"
               onSubmit={savePendingImage}
             >
-              <h2 id="item-name-title">Name your clothing item</h2>
+              {/* Selected image preview */}
+              {pendingPreview && (
+                <div className="upload-image-preview">
+                  <img
+                    src={pendingPreview}
+                    alt={`Preview of ${pendingFiles[pendingIndex]?.name || 'uploaded clothing'}`}
+                  />
+                </div>
+              )}
+
+              <h2 id="item-name-title">Add item details</h2>
 
               <p>
                 Image {pendingIndex + 1} of {pendingFiles.length}
               </p>
 
-              {/* Optional item name */}
+              <p className="settings-help">
+                Everything is optional. Leave a field blank and the AI will
+                fill it in.
+              </p>
+
+              <label htmlFor="upload-item-name">Name</label>
               <input
+                id="upload-item-name"
                 autoFocus
-                aria-label="Item name (optional)"
-                placeholder="e.g. Black Jeans (optional)"
+                placeholder="e.g. Black Jeans"
                 value={pendingName}
                 onChange={event => setPendingName(event.target.value)}
                 maxLength={100}
               />
+
+              <label htmlFor="upload-item-description">Description</label>
+              <input
+                id="upload-item-description"
+                placeholder="e.g. Soft cotton, relaxed fit"
+                value={pendingDescription}
+                onChange={event => setPendingDescription(event.target.value)}
+                maxLength={300}
+              />
+
+              <label htmlFor="upload-item-palette">Palette</label>
+              <input
+                id="upload-item-palette"
+                placeholder="e.g. Navy, white, gold"
+                value={pendingPalette}
+                onChange={event => setPendingPalette(event.target.value)}
+                maxLength={100}
+              />
+
+              <label htmlFor="upload-item-category">Category</label>
+              <select
+                id="upload-item-category"
+                value={pendingCategory}
+                onChange={event => setPendingCategory(event.target.value)}
+              >
+                <option value="">Not selected (let AI decide)</option>
+                {categories.slice(1).map(label => (
+                  <option key={label} value={label}>
+                    {label}
+                  </option>
+                ))}
+              </select>
 
               <div className="item-name-actions">
                 <button
@@ -360,9 +498,86 @@ useEffect(() => {
                   {busy ? 'Uploading & analyzing…' : 'Upload item'}
                 </button>
 
+                <button type="button" onClick={cancelNaming} disabled={busy}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Edit item dialog */}
+        {editingId && (
+          <div
+            className="item-name-overlay"
+            onMouseDown={event => {
+              if (event.target === event.currentTarget && !busy) {
+                setEditingId(null)
+              }
+            }}
+          >
+            <form
+              className="item-name-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="edit-item-title"
+              onSubmit={saveClothingDetails}
+            >
+              <h2 id="edit-item-title">Edit item</h2>
+
+              <label htmlFor="edit-item-name">Name</label>
+              <input
+                id="edit-item-name"
+                autoFocus
+                value={editName}
+                maxLength={100}
+                onChange={event => setEditName(event.target.value)}
+                required
+              />
+
+              <label htmlFor="edit-item-description">Description</label>
+              <input
+                id="edit-item-description"
+                value={editDescription}
+                maxLength={300}
+                onChange={event => setEditDescription(event.target.value)}
+                placeholder="e.g. Soft cotton, relaxed fit"
+              />
+
+              <label htmlFor="edit-item-palette">Palette</label>
+              <input
+                id="edit-item-palette"
+                value={editPalette}
+                maxLength={100}
+                onChange={event => setEditPalette(event.target.value)}
+                placeholder="e.g. Navy, white, gold"
+              />
+
+              <label htmlFor="edit-item-category">Category</label>
+              <select
+                id="edit-item-category"
+                value={editCategory}
+                onChange={event => setEditCategory(event.target.value)}
+              >
+                {categories.slice(1).map(label => (
+                  <option key={label} value={label}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+
+              <div className="item-name-actions">
+                <button
+                  type="submit"
+                  className="generate-outfit"
+                  disabled={busy}
+                >
+                  {busy ? 'Saving…' : 'Save changes'}
+                </button>
+
                 <button
                   type="button"
-                  onClick={cancelNaming}
+                  onClick={() => setEditingId(null)}
                   disabled={busy}
                 >
                   Cancel
@@ -372,35 +587,52 @@ useEffect(() => {
           </div>
         )}
 
-        {/* Edit clothing name dialog */}
-        {editingId && (
-          <form
-            className="clothing-name-editor"
-            onSubmit={event => {
-              event.preventDefault()
-              const item = uploaded.find(saved => saved.id === editingId)
-              if (item) saveClothingName(item)
+        {/* Delete confirmation dialog */}
+        {confirmDelete && (
+          <div
+            className="item-name-overlay"
+            onMouseDown={event => {
+              if (event.target === event.currentTarget) {
+                setConfirmDelete(null)
+              }
             }}
           >
-            <label htmlFor="edit-clothing-name">Edit clothing name</label>
-
-            <input
-              id="edit-clothing-name"
-              value={editName}
-              maxLength={100}
-              onChange={event => setEditName(event.target.value)}
-              required
-            />
-
-            <button type="submit">Save</button>
-
-            <button
-              type="button"
-              onClick={() => setEditingId(null)}
+            <div
+              className="item-name-dialog"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="confirm-delete-title"
             >
-              Cancel
-            </button>
-          </form>
+              <h2 id="confirm-delete-title">Are you sure?</h2>
+
+              <p>
+                {confirmDelete.name} will be deleted from your closet. This
+                can't be undone.
+              </p>
+
+              <div className="item-name-actions">
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setConfirmDelete(null)}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  className="generate-outfit"
+                  onClick={() => {
+                    const item = confirmDelete
+                    setConfirmDelete(null)
+                    deleteItem(item)
+                  }}
+                >
+                  Yes, delete
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* Clothing grid or empty state */}
@@ -410,17 +642,10 @@ useEffect(() => {
               <ClosetItem
                 key={item.id}
                 item={item}
-                onDelete={() => deleteItem(item)}
+                onDelete={() => setConfirmDelete(item)}
                 isFavorite={favorites.some(saved => saved.id === item.id)}
                 onFavorite={() => toggleFavorite(item)}
-                onEdit={
-                  item.source
-                    ? () => {
-                        setEditingId(item.id)
-                        setEditName(item.name)
-                      }
-                    : undefined
-                }
+                onEdit={() => startEditing(item)}
               />
             ))}
           </div>

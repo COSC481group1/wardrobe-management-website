@@ -2,10 +2,17 @@ using WardrobeBackend.Entities;
 
 namespace WardrobeBackend.Domain;
 
+/// <summary>
+/// Where an Overtop slot sits when layering. Mid = worn under another layer (hoodie, sweater);
+/// Outer = the layer that faces the weather. None = not an overtop slot.
+/// </summary>
+public enum LayerRole { None, Mid, Outer }
+
 public record OutfitSlot(
     Category Category,
     bool RequiresWarmLayer,
-    IReadOnlyList<string> Reasons
+    IReadOnlyList<string> Reasons,
+    LayerRole Role = LayerRole.None
 );
 
 public record OutfitItem(
@@ -14,7 +21,7 @@ public record OutfitItem(
     IReadOnlyList<string> Notes
 );
 
-public record Outfit(
+public record OutfitRecommendation(
     WeatherAnalysis Weather,
     IReadOnlyList<OutfitItem> Items
 )
@@ -53,21 +60,32 @@ public static class OutfitPlanner
 
             var primary = perSource.First(l => l.Count == count);
 
-            // Reasons from other sources (wind, rain, ...) attach to the first slot.
+            // Reasons from other sources (wind, rain, ...) attach to the last slot of the
+            // category, which for layered overtops is the outer layer that faces the weather.
             var extraReasons = perSource
                 .Where(l => !ReferenceEquals(l, primary))
                 .SelectMany(l => l)
-                .Select(r => r.Reason);
+                .Select(r => r.Reason)
+                .ToList();
 
             for (int i = 0; i < count; i++)
             {
-                var reasons = new List<string> { primary[i].Reason };
-                if (i == 0) reasons.AddRange(extraReasons);
+                bool isOvertop = category == Category.Overtop;
+                bool isMid = isOvertop && count > 1 && i == 0;
+
+                var role = !isOvertop ? LayerRole.None : isMid ? LayerRole.Mid : LayerRole.Outer;
+
+                var reasons = new List<string>
+                {
+                    isMid ? "Warm mid layer to wear under the outer layer" : primary[i].Reason
+                };
+                if (i == count - 1) reasons.AddRange(extraReasons);
 
                 slots.Add(new OutfitSlot(
                     category,
                     primary[i].RequiresWarmLayer,
-                    reasons.Distinct().ToList()
+                    reasons.Distinct().ToList(),
+                    role
                 ));
             }
         }

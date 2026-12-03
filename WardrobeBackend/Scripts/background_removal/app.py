@@ -16,7 +16,7 @@ OUTPUT_PREFIX = os.environ.get("OUTPUT_PREFIX", "processed/")
 OUTPUT_FORMAT = os.environ.get("OUTPUT_FORMAT", "png").lower()
 MAX_SIZE = int(os.environ.get("MAX_SIZE", "1024"))
 
-session = new_session("u2net")
+session = new_session("u2netp")
 
 def cut_out(img):
     img = img.copy()

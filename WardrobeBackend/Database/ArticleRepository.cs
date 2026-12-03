@@ -14,6 +14,8 @@ public interface IArticleRepository
     Task<Article> CreateWithImageAsync(string username, Article article, string imageFilename, CancellationToken ct = default);
 
     Task<bool> UpdateAsync(string username, Article article, CancellationToken ct = default);
+
+    Task<bool> DeleteAsync(string username, int articleId, CancellationToken ct = default);
 }
 
 public sealed class ArticleRepository(IDbConnectionFactory connectionFactory) : IArticleRepository
@@ -47,6 +49,16 @@ public sealed class ArticleRepository(IDbConnectionFactory connectionFactory) : 
             category = @category,
             tags = @tags
         WHERE username = @username AND id = @id";
+
+    private const string DeleteSql = @"
+    DELETE FROM articles
+    WHERE username = @username AND id = @id
+    RETURNING image_id;";
+
+    private const string DeleteOrphanImageSql = @"
+        DELETE FROM images
+        WHERE image_id = @image_id
+        AND NOT EXISTS (SELECT 1 FROM articles WHERE image_id = @image_id);";
 
     public async Task<IReadOnlyList<Article>> GetAllForUserAsync(string username, CancellationToken ct = default)
     {
@@ -126,6 +138,36 @@ public sealed class ArticleRepository(IDbConnectionFactory connectionFactory) : 
         article.ArticleId = reader.GetInt32(0);
         article.ImageId = reader.IsDBNull(1) ? 0 : reader.GetInt32(1);
         return article;
+    }
+
+    public async Task<bool> DeleteAsync(string username, int articleId, CancellationToken ct = default)
+    {
+        await using var conn = await connectionFactory.CreateConnectionAsync();
+        Console.WriteLine($"DeleteAsync: user={username}, id={articleId}, host={conn.Host}, db={conn.Database}");
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        int? imageId;
+        await using (var cmd = new NpgsqlCommand(DeleteSql, conn, tx))
+        {
+            cmd.Parameters.AddWithValue("username", username);
+            cmd.Parameters.AddWithValue("id", articleId);
+
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            if (!await reader.ReadAsync(ct)) return false;
+
+            imageId = reader.IsDBNull(0) ? null : reader.GetInt32(0);
+        }
+
+        if (imageId is int id)
+        {
+            await using var imgCmd = new NpgsqlCommand(DeleteOrphanImageSql, conn, tx);
+            imgCmd.Parameters.AddWithValue("image_id", id);
+            await imgCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await tx.CommitAsync(ct);
+        Console.WriteLine("DeleteAsync: committed");
+        return true;
     }
 
     private static string CrushTags(List<string>? tags) =>

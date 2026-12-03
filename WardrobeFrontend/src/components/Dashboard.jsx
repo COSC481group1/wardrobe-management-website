@@ -2,10 +2,12 @@
 import React, { useState, useEffect } from 'react'
 import { CgProfile } from 'react-icons/cg'
 import { CiHeart } from 'react-icons/ci'
-import { BsChatText } from 'react-icons/bs'
+
+import { readDefaultLocation } from '../weather'
+import { getArticles } from '../api/wardrobe'
 
 import Icon from './Icon'
-import Outfit from './Outfit'
+import RecommendedOutfit from './RecommendedOutfit'
 import HomeThemePicker from './HomeThemePicker'
 import AboutUs from './AboutUs'
 import SearchResults from './SearchResults'
@@ -13,8 +15,34 @@ import FavoritesPage from './FavoritesPage'
 import Profile from './Profile'
 import HomePage from './HomePage'
 import OutfitsPage from './OutfitsPage'
+import OutfitList from './OutfitList'
 
-// display the main website navigation and selected page
+const closetCategories = [
+  { value: 'Headwear', label: 'Headwear' },
+  { value: 'Undertop', label: 'Base layer' },
+  { value: 'Overtop', label: 'Outer layer' },
+  { value: 'Bottom', label: 'Bottom' },
+  { value: 'Shoe', label: 'Shoes' },
+  { value: 'Misc', label: 'Accessories' }
+]
+
+const numericCategoryNames = [
+  'Headwear',
+  'Undertop',
+  'Overtop',
+  'Bottom',
+  'Shoe',
+  'Misc'
+]
+
+function getArticleCategory(article) {
+  const category = article?.category
+
+  return typeof category === 'number'
+    ? numericCategoryNames[category]
+    : category
+}
+
 function Dashboard({
   email,
   logout,
@@ -22,27 +50,96 @@ function Dashboard({
   hexToRgba,
   sliderColors,
   uploadedClosetStore,
-  Closet
+  Closet,
+  OutfitsList
 }) {
   const [favorites, setFavorites] = useState(readFavorites)
   const [favoriteError, setFavoriteError] = useState('')
   const [accentColor, setAccentColor] = useState('#7046d6')
 
+  const [page, setPage] = useState('outfits')
+
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [submittedStyle, setSubmittedStyle] = useState('')
+
+  const [hasWeatherLocation, setHasWeatherLocation] = useState(
+    () => Boolean(readDefaultLocation())
+  )
+
+  const [closetArticles, setClosetArticles] = useState([])
+
+  // Load closet articles and refresh when navigating between pages
   useEffect(() => {
-    document.documentElement.style.setProperty('--accent-color', accentColor)
-    document.documentElement.style.setProperty('--accent-soft', hexToRgba(accentColor, 0.19))
-    document.documentElement.style.setProperty('--accent-strong', hexToRgba(accentColor, 0.58))
+    let cancelled = false
+
+    async function loadClosetArticles() {
+      try {
+        const result = await getArticles()
+
+        const articles = Array.isArray(result)
+          ? result
+          : Array.isArray(result?.articles)
+            ? result.articles
+            : []
+
+        if (!cancelled) {
+          setClosetArticles(articles)
+        }
+      } catch (error) {
+        console.error('Failed to load closet articles:', error)
+      }
+    }
+
+    loadClosetArticles()
+
+    return () => {
+      cancelled = true
+    }
+  }, [page])
+
+  // Recheck the saved location when navigating between pages
+  useEffect(() => {
+    setHasWeatherLocation(Boolean(readDefaultLocation()))
+  }, [page])
+
+  // Update the selected accent color throughout the website
+  useEffect(() => {
+    document.documentElement.style.setProperty(
+      '--accent-color',
+      accentColor
+    )
+
+    document.documentElement.style.setProperty(
+      '--accent-soft',
+      hexToRgba(accentColor, 0.19)
+    )
+
+    document.documentElement.style.setProperty(
+      '--accent-strong',
+      hexToRgba(accentColor, 0.58)
+    )
+
     localStorage.setItem('wardrobe-accent-color', accentColor)
   }, [accentColor, hexToRgba])
 
+  // Update and save favorites
   function updateFavorites(next) {
     try {
-      localStorage.setItem('wardrobe-favorites', JSON.stringify(next))
+      localStorage.setItem(
+        'wardrobe-favorites',
+        JSON.stringify(next)
+      )
+
       setFavorites(next)
       setFavoriteError('')
+
       return true
     } catch {
-      setFavoriteError('Favourites could not be saved in this browser.')
+      setFavoriteError(
+        'Favourites could not be saved in this browser.'
+      )
+
       return false
     }
   }
@@ -55,15 +152,32 @@ function Dashboard({
     )
   }
 
-  const [page, setPage] = useState('outfits')
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [chatOpen, setChatOpen] = useState(false)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [stylePrompt, setStylePrompt] = useState('')
-  const [submittedStyle, setSubmittedStyle] = useState('')
+  // Navigate to Profile to configure the weather location
+  function openWeatherSettings() {
+    setPage('profile')
+    setMenuOpen(false)
+  }
+
+  const formattedDate = new Intl.DateTimeFormat('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric'
+  }).format(new Date())
+
+  const currentHour = new Date().getHours()
+
+  const greeting =
+    currentHour >= 5 && currentHour < 12
+      ? 'Good morning'
+      : currentHour >= 12 && currentHour < 17
+        ? 'Good afternoon'
+        : currentHour >= 17 && currentHour < 21
+          ? 'Good evening'
+          : 'Good night'
 
   return (
     <main className="app-shell editorial-shell">
+      {/* Main navigation */}
       <header className="app-header editorial-header">
         <div className="editorial-left">
           <button
@@ -74,6 +188,7 @@ function Dashboard({
           >
             ☰
           </button>
+
           <div className="header-theme">
             <HomeThemePicker
               accentColor={accentColor}
@@ -145,24 +260,56 @@ function Dashboard({
         </div>
       </header>
 
+      {/* Navigation menu */}
       {menuOpen && (
         <div className="editorial-menu-panel">
-          <button onClick={() => { setPage('introduction'); setMenuOpen(false) }}>About us</button>
-          <button onClick={() => { setPage('closet'); setMenuOpen(false) }}>Closet</button>
-          <button onClick={() => { setPage('outfits'); setMenuOpen(false) }}>Outfits</button>
+          <button
+            onClick={() => {
+              setPage('introduction')
+              setMenuOpen(false)
+            }}
+          >
+            About us
+          </button>
+
+          <button
+            onClick={() => {
+              setPage('closet')
+              setMenuOpen(false)
+            }}
+          >
+            Closet
+          </button>
+
+          <button
+            onClick={() => {
+              setPage('outfits-list')
+              setMenuOpen(false)
+            }}
+          >
+            Outfits
+          </button>
         </div>
       )}
 
+      {/* Favorite status message */}
       {favoriteError && (
         <p className="favorite-status" role="alert">
           {favoriteError}
         </p>
       )}
 
+      {/* Selected page */}
       {page === 'profile' ? (
-        <Profile email={email} logout={logout} />
+        <Profile
+          email={email}
+          logout={logout}
+        />
       ) : page === 'favourites' ? (
-        <FavoritesPage favorites={favorites} updateFavorites={updateFavorites} />
+        <FavoritesPage
+          favorites={favorites}
+          toggleFavorite={toggleFavorite}
+        />
       ) : page === 'search' ? (
         <SearchResults
           searchTerm={searchTerm}
@@ -170,16 +317,17 @@ function Dashboard({
           toggleFavorite={toggleFavorite}
           uploadedClosetStore={uploadedClosetStore}
         />
-      ) : page === 'outfits' ? (
-        <OutfitsPage
+      ) : page === 'outfits-list' ? (
+        <OutfitList
           favorites={favorites}
           toggleFavorite={toggleFavorite}
-          searchTerm={searchTerm}
-          submittedStyle={submittedStyle}
           uploadedClosetStore={uploadedClosetStore}
         />
       ) : page === 'closet' ? (
-        <Closet favorites={favorites} toggleFavorite={toggleFavorite} />
+        <Closet
+          favorites={favorites}
+          toggleFavorite={toggleFavorite}
+        />
       ) : page === 'introduction' ? (
         <AboutUs />
       ) : page === 'home' ? (
@@ -188,117 +336,115 @@ function Dashboard({
           setAccentColor={setAccentColor}
           sliderColors={sliderColors}
         />
+      ) : page === 'weather' ? (
+        <OutfitsPage
+          favorites={favorites}
+          toggleFavorite={toggleFavorite}
+          searchTerm={searchTerm}
+          submittedStyle={submittedStyle}
+          uploadedClosetStore={uploadedClosetStore}
+        />
       ) : (
+        // Original home dashboard
         <section className="dashboard">
           <div className="dash-heading">
             <div>
-              <p className="date">TUESDAY, APRIL 16</p>
+              <p className="date">{formattedDate}</p>
+
               <h1>
-                Good morning, {email?.split('@')[0] || 'there'} <span>✦</span>
+                {greeting},{' '}
+                {email?.split('@')[0] || 'there'} <span>✦</span>
               </h1>
-              <p className="sub">Your wardrobe is ready when you are.</p>
+
+              <p className="sub">
+                Your wardrobe is ready when you are.
+              </p>
             </div>
-            <button className="add-btn">
-              <Icon name="plus" size={18} /> Add to closet
+
+            <button
+              className="add-btn"
+              onClick={() => setPage('closet')}
+            >
+              <Icon name="plus" size={18} />
+              Add to closet
             </button>
           </div>
 
-          <div className="insight-card">
-            <div className="insight-mark">
-              <Icon name="spark" size={23} />
-            </div>
-            <div>
-              <span>YOUR DAILY EDIT</span>
-              <h3>Sunny skies call for something effortless.</h3>
-              <p>We picked a few looks that feel like you.</p>
-            </div>
-            <button className="view-edit">
-              View today’s edit <Icon name="arrow" size={17} />
-            </button>
-          </div>
-
+          {/* Closet summary */}
           <div className="content-grid">
-            <section>
-              <div className="section-title">
-                <h2>{page === 'favourites' ? 'Your favourites' : 'Outfits for today'}</h2>
-                <button>
-                  View all <Icon name="chevron" size={16} />
-                </button>
-              </div>
-              <div className="outfits">
-                <Outfit type="city" title="City soft tailoring" tag="WORK · 18°C" />
-                <Outfit type="cream" title="A little bit golden" tag="LUNCH · 20°C" />
-                <Outfit type="black" title="After-dark ease" tag="DINNER · 16°C" />
-              </div>
-            </section>
-
             <aside className="closet-summary">
               <div className="summary-top">
                 <div>
                   <p>YOUR CLOSET</p>
-                  <h3>48 pieces</h3>
+                  <h3>{closetArticles.length} pieces</h3>
                 </div>
-                <button>
+
+                <button
+                  onClick={() => setPage('closet')}
+                  aria-label="View closet"
+                >
                   <Icon name="arrow" size={17} />
                 </button>
               </div>
-              <div className="closet-bars">
-                <i></i><i></i><i></i><i></i><i></i>
-              </div>
-              <div className="summary-bottom">
-                <span><b>12</b> New this season</span>
-                <span><b>8</b> Never worn</span>
+
+              <div className="closet-category-counts">
+                {closetCategories.map(category => {
+                  const count = closetArticles.filter(
+                    article =>
+                      getArticleCategory(article) === category.value
+                  ).length
+
+                  return (
+                    <div
+                      className="closet-category-count"
+                      key={category.value}
+                    >
+                      <span>{category.label}</span>
+                      <strong>{count}</strong>
+                    </div>
+                  )
+                })}
               </div>
             </aside>
           </div>
+
+          {/* Weather-dependent dashboard content */}
+          {hasWeatherLocation ? (
+            <RecommendedOutfit
+              favorites={favorites}
+              toggleFavorite={toggleFavorite}
+            />
+          ) : (
+            <div className="weather-setup-card">
+              <div className="weather-setup-icon">
+                <Icon name="spark" size={25} />
+              </div>
+
+              <div className="weather-setup-content">
+                <span>PERSONALIZED OUTFIT RECOMMENDATIONS</span>
+
+                <h2>
+                  Get outfits made for your weather.
+                </h2>
+
+                <p>
+                  Set your location to receive outfit recommendations
+                  based on your local temperature and weather
+                  conditions.
+                </p>
+
+                <button
+                  className="weather-setup-button"
+                  onClick={openWeatherSettings}
+                >
+                  Set Your Location
+                  <Icon name="arrow" size={17} />
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       )}
-
-      <div className="style-chat">
-        <button
-          className="chat-launch"
-          title="Type the style you want"
-          aria-label="Type the style you want"
-          onClick={() => setChatOpen(!chatOpen)}
-        >
-          <BsChatText size={25} />
-        </button>
-        <span className="chat-tooltip">Type the style you want</span>
-
-        {chatOpen && (
-          <form
-            className="chat-popover"
-            onSubmit={event => {
-              event.preventDefault()
-              setSubmittedStyle(stylePrompt.trim())
-              setPage('outfits')
-              setChatOpen(false)
-            }}
-          >
-            <div className="chat-popover-title">
-              <strong>What kind of style would you like?</strong>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={() => setChatOpen(false)}
-              >
-                ×
-              </button>
-            </div>
-            <textarea
-              id="chat-style"
-              value={stylePrompt}
-              onChange={event => setStylePrompt(event.target.value)}
-              maxLength={500}
-              placeholder="e.g. Generate a warm autumn outfit."
-              required
-            />
-            <button className="generate-outfit" type="submit">
-              Apply style
-            </button>
-          </form>
-        )}
-      </div>
     </main>
   )
 }

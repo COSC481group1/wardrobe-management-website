@@ -98,7 +98,7 @@ def color_name(rgb):
     else:
         base = "pink"
 
-    if base in ("red", "orange", "yellow") and v < 0.6:
+    if base in ("orange", "yellow") and v < 0.6:
         base = "brown"
 
     elif base in ("orange", "yellow") and s < 0.35 and v >= 0.6:
@@ -193,12 +193,7 @@ def get_palette(cutout, max_colors=6, min_share=0.10, merge_names=True):
         for c in kept
     ]
 
-def classify(img_rgba, min_color_share=0.10):
-    palette = get_palette(
-        img_rgba,
-        min_share=min_color_share
-    )
-
+def classify(img_rgba):
     white = Image.new(
         "RGBA",
         img_rgba.size,
@@ -220,7 +215,7 @@ def classify(img_rgba, min_color_share=0.10):
         for k, v in inputs.items()
     }
 
-    with torch.no_grad():
+    with torch.inference_mode():
         logits = model(**inputs).logits
 
     probs = logits.softmax(-1)[0]
@@ -247,36 +242,37 @@ def classify(img_rgba, min_color_share=0.10):
     return {
         "category": best_cat,
         "item": id2label[top_id],
-        "palette": palette,
-        "color_family": color_family(palette),
     }
 
 def analyze_image(image_bytes: bytes) -> dict:
     img = Image.open(io.BytesIO(image_bytes)).convert("RGBA")
 
     r = classify(img)
+    palette = get_palette(img)
 
-    names = [
-        c["name"]
-        for c in r["palette"]
-    ]
+    names = [c["name"] for c in palette]
 
     item = r["item"].strip().title()
 
     if names:
-        description = f"{names[0]} {item}"
-
-        if len(names) > 1:
-            description += (
-                " with "
-                + " and ".join(names[1:3])
-            )
-
         name = f"{names[0].title()} {item}"
 
+        secondary_colors = [
+            color for color in names[1:3]
+            if color.split()[-1] != names[0].split()[-1]
+        ]
+
+        if secondary_colors:
+            description = (
+                f"{name} with "
+                + " and ".join(secondary_colors)
+                + " details"
+            )
+        else:
+            description = name
     else:
-        description = item
         name = item
+        description = item
 
     description = (
         description[0].upper()
@@ -287,7 +283,7 @@ def analyze_image(image_bytes: bytes) -> dict:
         item,
         r["category"],
         *names,
-        *r["color_family"].keys()
+        *color_family(palette).keys()
     ]
 
     tags = list(

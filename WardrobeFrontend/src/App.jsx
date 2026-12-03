@@ -1,110 +1,100 @@
-import React, { useState, useEffect, useRef } from 'react'
-import './App.css'
-import { DEFAULT_LOCATION_KEY, readDefaultLocation, searchLocations, getWeather, sendWeather, describeWeather } from './weather'
-import { CgProfile } from 'react-icons/cg'
-import { CiHeart } from 'react-icons/ci'
-import { BsChatText } from 'react-icons/bs'
-import { MdHome, MdOutlineEmail } from 'react-icons/md'
-import { TfiLayoutColumn2 } from 'react-icons/tfi'
-import { BiCloset } from 'react-icons/bi'
-import { loginUser, registerUser, callApi, logout } from './api/auth'
 
-import Outfit from './components/Outfit'
-import HomeThemePicker from './components/HomeThemePicker'
-import AboutUs from './components/AboutUs'
-import SearchResults from './components/SearchResults'
-import FavoritesPage from './components/FavoritesPage'
-import Profile from './components/Profile'
-import HomePage from './components/HomePage'
-import AccountPage from './components/AccountPage'
+import { useState, useEffect } from 'react'
+import './App.css'
+import { logout as logoutUser } from './api/auth'
+
 import Landing from './components/Landing'
 import Login from './components/Login'
-import { hueToHex } from './utils/hueToHex'
-import { hexToHue } from './utils/hexToHue'
-import { ACCENT_OPTIONS } from './utils/accentOptions'
+import AccountPage from './components/AccountPage'
 import DashboardWrapper from './components/DashboardWrapper'
 
-// Load all clothing images from src/assets
-const clothingImages = import.meta.glob(
-  './assets/*.{jpg,jpeg,png,webp,heic}',
-  {
-    eager: true,
-    query: '?url',
-    import: 'default'
-  }
-)
-
-function getClothingImage(filename) {
-  return clothingImages[`./assets/${filename}`]
-}
-
-// control the current page and keep track of the logged in user
-function App() {
+// Control the current page and keep track of the logged-in user
+export default function App() {
+  // Restore the saved theme when the application starts
   useEffect(() => {
     document.documentElement.dataset.theme =
       localStorage.getItem('wardrobe-theme') || 'light'
   }, [])
 
-  const [view, setView] = useState(() =>
-    localStorage.getItem('myapp-email') ? 'app' : 'landing'
-  )
+// ...
+  // Show the start page first
+  const [view, setView] = useState('landing')
 
+  // Restore the saved email
   const [email, setEmail] = useState(
     () => localStorage.getItem('myapp-email') || ''
   )
 
+  // Track whether the introduction should slide up
   const [slideFromStart, setSlideFromStart] = useState(false)
 
+  // Open the login introduction with the slide animation
   const openIntroduction = () => {
     setSlideFromStart(true)
     setView('login')
   }
 
-  const login = (e) => {
-    localStorage.setItem('myapp-email', e)
-    setEmail(e)
+  // Save the email and open the dashboard
+  const login = (userEmail) => {
+    localStorage.setItem('myapp-email', userEmail)
+    setEmail(userEmail)
     setView('app')
   }
 
-  const logout = () => {
+  // Clear the login session and return to sign-in
+  const handleLogout = () => {
+    logoutUser()
     localStorage.removeItem('myapp-email')
     setEmail('')
     setView('signin')
   }
 
-  return view === 'landing' ? (
-    <Landing goLogin={openIntroduction} />
-  ) : view === 'login' ? (
-    <div className={slideFromStart ? 'start-slide-up' : ''}>
-      <Login
-        goHome={() => {
-          setSlideFromStart(false)
-          setView('landing')
-        }}
-        onLogin={login}
-        goSignup={() => {
-          setSlideFromStart(false)
-          setView('signup')
-        }}
-        goSignin={() => {
-          setSlideFromStart(false)
-          setView('signin')
-        }}
+  // Landing page
+  if (view === 'landing') {
+    return <Landing goLogin={openIntroduction} />
+  }
+
+  // Login introduction page
+  if (view === 'login') {
+    return (
+      <div className={slideFromStart ? 'start-slide-up' : ''}>
+        <Login
+          goHome={() => {
+            setSlideFromStart(false)
+            setView('landing')
+          }}
+          onLogin={login}
+          goSignup={() => {
+            setSlideFromStart(false)
+            setView('signup')
+          }}
+          goSignin={() => {
+            setSlideFromStart(false)
+            setView('signin')
+          }}
+        />
+      </div>
+    )
+  }
+
+  // Sign-in and sign-up pages
+  if (view === 'signup' || view === 'signin') {
+    return (
+      <AccountPage
+        key={view}
+        mode={view}
+        onComplete={login}
+        changeMode={setView}
+        onClose={() => setView('landing')}
       />
-    </div>
-  ) : view === 'signup' || view === 'signin' ? (
-    <AccountPage
-      key={view}
-      mode={view}
-      onComplete={login}
-      changeMode={setView}
-      onClose={() => setView('landing')}
-    />
-  ) : (
+    )
+  }
+
+  // Main application dashboard
+  return (
     <DashboardWrapper
       email={email}
-      logout={logout}
+      logout={handleLogout}
     />
   )
 }
-export default App
