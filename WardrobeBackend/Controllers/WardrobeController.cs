@@ -44,9 +44,39 @@ public class WardrobeController : ControllerBase
         return saved is null ? NotFound() : Ok(saved.ToDto());
     }
 
-   [HttpGet("outfits")]
+    [HttpGet("outfits")]
     public async Task<OutfitDto[]> GetOutfits(CancellationToken ct) =>
         [.. (await _outfits.GetAllAsync(CurrentUserEmail, ct)).Select(o => o.ToDto())];
+
+    /// <summary>
+    /// Recommends an outfit from the signed-in user's own wardrobe for the given weather.
+    /// Optional seed makes tie-breaking reproducible (handy for testing in Swagger).
+    /// </summary>
+    [HttpPost("recommendation")]
+    public async Task<IActionResult> GetRecommendation(
+        WeatherDto weather,
+        [FromQuery] int? seed,
+        CancellationToken ct)
+    {
+        if (weather.TemperatureF is < -100 or > 150 || weather.FeelsLikeF is < -100 or > 150 ||
+            weather.WindSpeed is < 0 or > 200 ||
+            weather.RainChance is < 0 or > 100)
+            return BadRequest("Invalid weather values.");
+
+        var analysis = WeatherAnalyzer.AnalyzeWeather(
+            weather.FeelsLikeF,
+            weather.Code,
+            weather.RainChance,
+            weather.WindSpeed
+        );
+
+        var articles = (await _articles.GetAllAsync(CurrentUserEmail, ct)).ToList();
+        Random rng = seed is int s ? new Random(s) : Random.Shared;
+
+        var recommendation = OutfitRecommender.Recommend(analysis, articles, rng);
+
+        return Ok(recommendation.ToDto());
+    }
 
     [HttpPost("weather")]
     public async Task<IActionResult> ReceiveWeather(WeatherDto weather, CancellationToken ct)

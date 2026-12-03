@@ -1,3 +1,8 @@
+/*
+    This is App.css file contains the styles for the web application, including page layouts, 
+    background images, fonts, colors, buttons, and other UI elements.
+*/
+/* set the default colors and font for the website */
 :root {
   --accent-color: #7046d6;
   --accent-soft: rgba(112, 70, 214, 0.19);
@@ -7,6 +12,7 @@
   background: #f7f6f2;
 }
 
+/* include padding and borders in the element size */
 * {
   box-sizing: border-box;
 }
@@ -27,16 +33,19 @@ button {
   background: none;
 }
 
+/* make the start page fill the screen */
 .landing {
   min-height: 100vh;
   position: relative;
   overflow: hidden;
 }
 
+/* set the background image for the start page */
 .photo-landing {
   background: url('./assets/standin.webp') center/cover no-repeat;
 }
 
+/* add a layer over the background image */
 .photo-overlay {
   position: absolute;
   inset: 0;
@@ -45,11 +54,13 @@ button {
 }
 
 .landing-nav,
+/* position the main text on the start page */
 .hero {
   position: relative;
   z-index: 1;
 }
 
+/* arrange the logo, links and button in the navigation bar */
 .landing-nav {
   height: 95px;
   display: flex;
@@ -146,6 +157,7 @@ button {
   color: #d7c9ff;
 }
 
+/* place the two buttons next to each other */
 .hero-actions {
   display: flex;
   align-items: center;
@@ -179,6 +191,7 @@ button {
   background: var(--accent-soft);
 }
 
+/* set the layout for the login page */
 .login-page {
   min-height: 100vh;
   display: grid;
@@ -391,6 +404,7 @@ input {
   background: #f8f7f4;
 }
 
+/* arrange the main dashboard header */
 .app-header {
   height: 74px;
   border-bottom: 1px solid #e7e3df;
@@ -458,6 +472,7 @@ input {
 }
 
 .dashboard,
+/* set the spacing for the profile page */
 .profile-page {
   padding: 60px 7.8vw;
   max-width: 1520px;
@@ -860,6 +875,7 @@ input {
   position: relative;
 }
 
+/* adjust the layout for smaller screens */
 @media (max-width: 820px) {
   .nav-links {
     display: none;
@@ -967,6 +983,7 @@ input {
   }
 }
 
+/* adjust the position of the start page title */
 .photo-hero {
   padding-top: 36vh;
 }
@@ -1007,6 +1024,7 @@ input {
   background: rgba(225, 225, 225, 0.48);
 }
 
+/* set the background and spacing for the introduction page */
 .intro-page {
   min-height: 100vh;
   background: #fff;
@@ -1167,6 +1185,7 @@ input {
   }
 }
 
+/* set the layout for the account page */
 .account-page {
   min-height: 100vh;
   display: grid;
@@ -1437,6 +1456,7 @@ input {
   box-shadow: 0 14px 30px rgba(111, 88, 185, 0.08);
 }
 
+/* style the theme color picker */
 .home-theme-picker {
   display: flex;
   flex-direction: column;
@@ -1524,6 +1544,7 @@ input {
   font-size: 12px;
 }
 
+/* set the layout for the closet items */
 .closet-items {
   padding: 38px 45px 55px;
   min-width: 0;
@@ -1562,6 +1583,7 @@ input {
   margin: 0 0 15px;
 }
 
+/* display clothing items in a grid */
 .closet-item-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1575,6 +1597,7 @@ input {
   background: #fff;
 }
 
+/* set the size of each clothing image */
 .closet-item-image {
   height: 260px;
   padding: 16px;
@@ -1702,6 +1725,7 @@ input {
   }
 }
 
+/* arrange the outfit generator and weather panel */
 .outfits-layout {
   display: grid;
   grid-template-columns: 290px minmax(0, 1fr);
@@ -1713,6 +1737,7 @@ input {
   background: #fff;
 }
 
+/* style the weather section */
 .weather-panel {
   align-self: start;
   background: #f5efff;
@@ -1805,6 +1830,7 @@ input {
   font-size: 15px;
 }
 
+/* style the outfit generator section */
 .outfit-generator {
   min-width: 0;
 }
@@ -2075,6 +2101,7 @@ input {
   align-self: flex-end;
 }
 
+/* style the favorite button on each clothing item */
 .item-favorite {
   align-self: flex-end;
   display: grid;
@@ -2105,6 +2132,7 @@ input {
   outline-offset: 2px;
 }
 
+/* set the layout for the favorites page */
 .favorites-page {
   max-width: 1120px;
   margin: auto;
@@ -2203,6 +2231,7 @@ input {
   justify-content: space-between;
 }
 
+/* set the layout for the account settings page */
 .settings-page {
   max-width: 650px;
   margin: 0 auto;
@@ -2490,6 +2519,7 @@ html[data-theme=dark] .main-homepage h1,
   color: #000;
 }
 
+/* style the location search form */
 .location-form {
   text-align: left;
   display: grid;
@@ -2644,6 +2674,7 @@ html[data-theme=dark] .use-default {
   outline-offset: 3px;
 }
 
+/* style the input for outfit style requests */
 .style-request-field {
   margin-bottom: 25px;
 }
@@ -2829,7 +2860,7 @@ html[data-theme=dark] .generated-suit .closet-item {
   .outfit-generator { padding: 18px; }
   .favorites-page { margin: 12px; }
 }
-
+/* Editorial, luxury-inspired navigation and workspace */
 .editorial-shell{min-height:100vh;background:color-mix(in srgb,var(--accent-color,#7046d6) 7%,#faf9f7);color:#242026}.editorial-header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:22px;padding:20px 3.5%;background:#fff;border-bottom:1px solid #eae6e3;min-height:96px}.editorial-left,.editorial-right{display:flex;align-items:center;gap:19px}.editorial-right{justify-content:flex-end}.editorial-header button{background:transparent;border:0;color:#252127;cursor:pointer;font-size:12px;letter-spacing:.045em;white-space:nowrap}.editorial-header button:hover,.editorial-header button.active{color:var(--accent-color,#7046d6)}.editorial-menu{display:flex;gap:9px;align-items:center}.editorial-intro{border-left:1px solid #ddd!important;padding-left:16px}.editorial-logo{font-family:Georgia,serif!important;font-size:24px!important;letter-spacing:.19em!important;text-align:center;line-height:1.15}.editorial-logo span{display:block;font:8px system-ui;letter-spacing:.27em;margin-top:6px}.header-search{display:flex;align-items:center;border-bottom:1px solid #a9a2aa;max-width:200px}.header-search input{min-width:0;width:140px;padding:9px 0;border:0;outline:0;background:transparent;font-size:12px}.header-search button{font-size:23px!important}.header-theme{display:flex;align-items:center;gap:9px;font-size:11px}.header-theme .home-theme-picker{display:flex;align-items:center;margin:0;padding:0;background:none;border:0;box-shadow:none}.header-theme .home-theme-picker label{display:none}.header-theme .home-color-slider{width:94px;max-width:94px;margin:0}.editorial-menu-panel{position:absolute;z-index:20;top:90px;left:3%;background:#fff;box-shadow:0 12px 40px #0002;padding:20px;display:grid;gap:8px;min-width:210px}.editorial-menu-panel button{text-align:left;border:0;background:transparent;padding:11px;cursor:pointer}.editorial-menu-panel button:hover{background:var(--accent-soft,#eee)}.editorial-heading{text-align:center;padding:40px 12px 32px}.editorial-heading p,.editorial-story>p:first-child{letter-spacing:.25em;font-size:10px}.editorial-heading h1{font:normal clamp(30px,3.5vw,54px) Georgia,serif;margin:10px 0}.editorial-heading span{font-size:13px;color:#6b6570}.editorial-shell .outfits-layout{max-width:1400px;margin:0 auto 70px;display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:24px;align-items:start;padding:0 3.5%}.editorial-shell .outfit-generator{grid-column:1;grid-row:1;background:#fff;min-width:0}.editorial-shell .weather-panel{grid-column:2;grid-row:1;background:#fff;min-width:0}.editorial-story{max-width:850px;margin:30px auto;background:#fff;text-align:center;padding:85px 30px}.editorial-story h2{font:normal 42px Georgia,serif}.editorial-story p{line-height:1.8}.style-chat{position:fixed;bottom:26px;right:26px;z-index:40}.chat-launch{height:58px;width:58px;border-radius:50%;background:var(--accent-color,#7046d6);color:#fff;font-size:29px;border:0;cursor:pointer;box-shadow:0 8px 24px #0003}.chat-tooltip{position:absolute;right:67px;top:15px;white-space:nowrap;padding:10px 13px;background:#242026;color:white;border-radius:6px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s}.chat-launch:hover+.chat-tooltip,.chat-launch:focus+.chat-tooltip{opacity:1}.chat-popover{position:absolute;bottom:73px;right:0;width:min(350px,calc(100vw - 40px));padding:23px;background:white;box-shadow:0 12px 48px #0003;border:1px solid #eee;display:grid;gap:14px}.chat-popover-title{display:flex;justify-content:space-between;align-items:center}.chat-popover-title button{border:0;background:none;font-size:24px;cursor:pointer}.chat-popover label{font-size:13px}.chat-popover textarea{width:100%;min-height:100px;border:1px solid #d9d5d9;padding:12px;font:inherit;resize:vertical}.outfit-search-note{font-size:12px;color:#777}@media(max-width:1100px){.editorial-header{grid-template-columns:1fr auto;gap:16px}.editorial-logo{grid-column:1/-1;grid-row:1}.editorial-left{grid-column:1;grid-row:2;flex-wrap:wrap}.editorial-right{grid-column:2;grid-row:2;flex-wrap:wrap}.editorial-shell .outfits-layout{grid-template-columns:minmax(0,1fr) 270px}}@media(max-width:760px){.editorial-header{display:flex;flex-direction:column}.editorial-left,.editorial-right{justify-content:center;flex-wrap:wrap}.editorial-shell .outfits-layout{display:flex;flex-direction:column}.editorial-shell .outfit-generator,.editorial-shell .weather-panel{width:100%}.editorial-shell .weather-panel{order:2}.editorial-heading{padding:26px 10px}.header-theme{width:100%;justify-content:center}}
 
 /* Keep the header color slider thin and long, without a theme label */
@@ -2859,7 +2890,7 @@ html[data-theme=dark] .generated-suit .closet-item {
 .editorial-header .header-search button { padding: 0 3px; }
 @media(max-width:760px) { .editorial-header .header-search { width: min(260px,90vw); } }
 
-/* menu and color slider left, centered brand, search and icons right */
+/* Dior-inspired compact header: menu and color slider left, centered brand, search and icons right */
 .editorial-shell .editorial-header {
   min-height: 76px; height: auto; padding: 12px 3%;
   grid-template-columns: minmax(310px,1fr) auto minmax(310px,1fr);
@@ -2944,8 +2975,10 @@ html[data-theme=dark] .editorial-shell .editorial-logo span { color: var(--accen
   .editorial-header .editorial-menu { font-size: 27px; }
 }
 
-/*Times New Roman*/
+/*change the wardrobe header logo font to Times New Roman*/
 .editorial-header .editorial-logo { font-family: "Times New Roman", Times, serif !important; }
+
+/* Let users correct automatically generated clothing names. */
 
 .clothing-name-editor { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:14px; border-radius:12px; background:rgba(255,255,255,.15); margin:12px 0; }
 .clothing-name-editor input { min-width:220px; flex:1; padding:10px 12px; border:1px solid #aaa; border-radius:8px; }
