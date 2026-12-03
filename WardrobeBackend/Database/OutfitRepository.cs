@@ -12,6 +12,8 @@ public interface IOutfitRepository
     Task<Outfit> CreateAsync(string username, Outfit outfit, CancellationToken ct = default);
 
     Task<bool> UpdateAsync(string username, Outfit outfit, CancellationToken ct = default);
+
+    Task<bool> DeleteAsync(string username, int outfitId, CancellationToken ct = default);
 }
 
 public sealed class OutfitRepository(IDbConnectionFactory connectionFactory) : IOutfitRepository
@@ -38,6 +40,10 @@ public sealed class OutfitRepository(IDbConnectionFactory connectionFactory) : I
             legs_id = @legsId,
             shoe_id = @shoeId,
             misc_ids = @miscIds
+        WHERE username = @username AND outfit_id = @outfitId";
+
+    private const string DeleteSql = @"
+        DELETE FROM outfits
         WHERE username = @username AND outfit_id = @outfitId";
 
     public async Task<IReadOnlyList<Outfit>> GetAllForUserAsync(string username, CancellationToken ct = default)
@@ -115,6 +121,17 @@ public sealed class OutfitRepository(IDbConnectionFactory connectionFactory) : I
         cmd.Parameters.AddWithValue("legsId", outfit.LegsId);
         cmd.Parameters.AddWithValue("shoeId", outfit.ShoeId);
         cmd.Parameters.AddWithValue("miscIds", CrushIds(outfit.MiscIds));
+    }
+
+    public async Task<bool> DeleteAsync(string username, int outfitId, CancellationToken ct = default)
+    {
+        await using var conn = await OpenConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand(DeleteSql, conn);
+
+        cmd.Parameters.AddWithValue("username", username);
+        cmd.Parameters.AddWithValue("outfitId", outfitId);
+
+        return await cmd.ExecuteNonQueryAsync(ct) > 0;
     }
 
     private static string CrushIds(List<int>? ids) =>

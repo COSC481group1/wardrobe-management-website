@@ -16,6 +16,7 @@ export default function App() {
       localStorage.getItem('wardrobe-theme') || 'light'
   }, [])
 
+// ...
   // Show the start page first
   const [view, setView] = useState('landing')
 

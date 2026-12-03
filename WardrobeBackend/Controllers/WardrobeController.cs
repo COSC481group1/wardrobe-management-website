@@ -48,10 +48,6 @@ public class WardrobeController : ControllerBase
     public async Task<OutfitDto[]> GetOutfits(CancellationToken ct) =>
         [.. (await _outfits.GetAllAsync(CurrentUserEmail, ct)).Select(o => o.ToDto())];
 
-    /// <summary>
-    /// Recommends an outfit from the signed-in user's own wardrobe for the given weather.
-    /// Optional seed makes tie-breaking reproducible (handy for testing in Swagger).
-    /// </summary>
     [HttpPost("recommendation")]
     public async Task<IActionResult> GetRecommendation(
         WeatherDto weather,
@@ -150,4 +146,40 @@ public class WardrobeController : ControllerBase
 
         return Ok();
     }
+
+    [HttpPut("article/{id:int}")]
+    public async Task<IActionResult> UpdateArticle(int id, ArticleUpdateDto update, CancellationToken ct)
+    {
+        Category? category = null;
+        if (update.Category is not null)
+        {
+            if (!Enum.TryParse<Category>(update.Category, true, out var parsed) || !Enum.IsDefined(parsed))
+                return BadRequest("Invalid category.");
+            category = parsed;
+        }
+
+        var updated = await _articles.UpdateAsync(
+            CurrentUserEmail, id, update.Name, update.Description, update.Palette, category, ct);
+
+        return updated is null ? NotFound() : Ok(updated.ToDto());
+    }
+
+    [HttpDelete("article/{id:int}")]
+    public async Task<IActionResult> DeleteArticle(int id, CancellationToken ct)
+    {
+        var deleted = await _articles.DeleteAsync(CurrentUserEmail, id, ct);
+        return deleted ? NoContent() : NotFound();
+    }
+
+    [HttpDelete("outfit/{id:int}")]
+    public async Task<IActionResult> DeleteOutfit(int id, CancellationToken ct)
+    {
+        var user = User.Claims.First(c => c.Type == "Email").Value;
+
+        var deleted = await _outfits.DeleteAsync(user, id, ct);
+
+        return deleted ? NoContent() : NotFound();
+    }
 }
+
+public record ArticleUpdateDto(string? Name, string? Description, string? Palette, string? Category);

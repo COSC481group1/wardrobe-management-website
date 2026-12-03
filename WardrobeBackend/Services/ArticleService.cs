@@ -17,6 +17,11 @@ public interface IArticleService
 
     Task AnalyzeExistingAsync(
         string user, int articleId, string s3Key, CancellationToken ct = default);
+
+    Task<Article?> UpdateAsync(string email, int articleId, string? name, string? description,
+                           string? palette, Category? category, CancellationToken ct);
+
+    Task<bool> DeleteAsync(string email, int articleId, CancellationToken ct);
 }
 
 public sealed class ArticleService(
@@ -75,4 +80,24 @@ public sealed class ArticleService(
             throw new InvalidOperationException(
                 $"Failed to update article {articleId} after AI analysis.");
     }
+
+    public async Task<Article?> UpdateAsync(string email, int articleId, string? name,
+        string? description, string? palette, Category? category, CancellationToken ct)
+    {
+        // Load the current article so tags and other fields are preserved
+        var existing = (await repository.GetAllForUserAsync(email, ct))
+            .FirstOrDefault(a => a.ArticleId == articleId);
+        if (existing is null) return null;
+
+        if (name is not null) existing.Name = name.Trim();
+        if (description is not null) existing.Description = description.Trim();
+        if (palette is not null) existing.Palette = palette.Trim();
+        if (category is not null) existing.Category = category.Value;
+
+        var ok = await repository.UpdateAsync(email, existing, ct);
+        return ok ? existing : null;
+    }
+
+    public Task<bool> DeleteAsync(string email, int articleId, CancellationToken ct) =>
+        repository.DeleteAsync(email, articleId, ct);
 }

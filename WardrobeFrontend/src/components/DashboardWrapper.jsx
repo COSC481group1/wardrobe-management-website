@@ -5,7 +5,7 @@ import { SLIDER_COLORS } from '../utils/sliderColors'
 import { uploadedClosetStore } from '../utils/uploadedClosetStore'
 import Closet from './Closet'
 
-function DashboardWrapper({ email, logout}) {
+function DashboardWrapper({ email, logout }) {
   return (
     <DashboardComponent
       email={email}
