@@ -1,0 +1,1 @@
+This project is a project for COSC482W where we created a wardrobe website which automatically recommends you outfits based on the weather. You can upload your own clothes and the AI will classify the clothing for recommendation purposes.
